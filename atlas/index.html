@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#eef3f4">
+  <meta name="description" content="旋转观察恒牙外形与髓腔，切换五面观、纵剖与横剖，按《画牙图册 2028》的比例练习描绘。">
+  <meta name="referrer" content="no-referrer">
+  <title>牙体解剖图谱 · 新羊羊</title>
+  <link rel="icon" href="mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="atlas.css">
+  <script defer src="../vendor/icons.js"></script>
+  <script defer src="../vendor/qrcode.js"></script>
+  <script defer src="renderer.js"></script>
+  <script defer src="guide.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+<header>
+  <div class="wrap head">
+    <div class="brand"><img src="mark.svg" width="42" height="42" alt=""><h1>牙体解剖图谱</h1><span>新羊羊 · 画牙图册 2028</span></div>
+    <nav aria-label="学习工具">
+      <button data-action="refs" aria-label="资料来源"><i data-icon="BookOpen"></i><span>资料来源</span></button>
+      <button data-action="practice" class="practice"><i data-icon="PencilLine"></i><span>画牙练习</span></button>
+      <button data-action="share" class="primary" aria-label="分享当前视图"><i data-icon="QrCode"></i><span>分享</span></button>
+    </nav>
+  </div>
+</header>
+<main class="wrap">
+  <section class="viewer" id="viewer" aria-label="三维牙体观察">
+    <div class="stage">
+      <div class="control row">
+        <div id="modes" class="modes" role="group" aria-label="显示模式">
+          <button data-mode="outer"><i data-icon="solid"></i>牙体外形</button>
+          <button data-mode="glass"><i data-icon="Layers3"></i>髓腔透视</button>
+          <button data-mode="pulp"><i data-icon="pulp"></i>单看髓腔</button>
+          <button data-mode="cut"><i data-icon="slice"></i>剖切</button>
+        </div>
+        <div class="row floating">
+          <button id="labels" data-action="labels" title="切换结构标注" aria-label="切换结构标注"><i data-icon="label"></i><span>标注</span></button>
+          <button id="expand" data-action="expand" title="展开视窗" aria-label="展开视窗"><i data-icon="Maximize"></i></button>
+        </div>
+      </div>
+      <div id="viewport">
+        <canvas id="model" tabindex="0" role="img" aria-label="三维牙齿。拖动或用方向键旋转，用加减键缩放，按 0 复位。"></canvas>
+        <svg id="leaders" aria-hidden="true"></svg>
+        <div id="loading" role="status">正在载入三维模型…</div>
+        <div class="rail" aria-label="视角工具">
+          <button data-action="plus" aria-label="放大" title="放大"><i data-icon="Plus"></i></button>
+          <button data-action="minus" aria-label="缩小" title="缩小"><i data-icon="Minus"></i></button>
+          <button data-action="reset" aria-label="复位" title="复位"><i data-icon="RefreshCcw"></i></button>
+          <button data-action="spin" id="spin" aria-label="自动旋转" aria-pressed="false" title="自动旋转"><i data-icon="orbit"></i></button>
+        </div>
+        <div class="axial" id="axial" hidden></div>
+      </div>
+      <div class="stage-foot">
+        <div id="density" class="slide"><label for="alpha">牙体不透明度</label><input type="range" id="alpha" min="4" max="96" step="1" value="49"><output for="alpha" id="percent">49%</output></div>
+        <div id="slice" hidden>
+          <div class="row" id="axes"><button data-axis="2">近远中剖</button><button data-axis="0">颊舌剖</button><button data-axis="1">横剖</button></div>
+          <div class="slide"><span id="start"></span><input type="range" id="depth" aria-label="剖切位置" min="0" max="100" step=".25" value="50"><span id="end"></span></div>
+        </div>
+        <div id="legend"></div>
+        <div class="hint"><i data-icon="orbit"></i><span>拖动旋转</span><b></b><span class="mouse">滚轮缩放</span><span class="touch">双指缩放</span></div>
+      </div>
+    </div>
+    <div id="views" role="group" aria-label="标准观察面"></div>
+    <noscript>请启用 JavaScript 查看三维模型。</noscript>
+  </section>
+  <aside>
+    <div class="picker" id="picker">
+      <div class="picker-title"><h2>选择牙位</h2><span>FDI 恒牙编号</span></div>
+      <div class="chart"><div class="sides"><span>右侧</span><span>左侧</span></div><div id="teeth" aria-label="选择恒牙"></div></div>
+      <div class="key"><small>上颌</small><small>下颌</small></div>
+    </div>
+    <section class="identity">
+      <div id="headTooth">
+        <button id="fdi" data-action="togglePicker" aria-label="牙位选择" aria-expanded="true">16</button>
+        <div class="idText"><h2 id="toothName" aria-live="polite">右上颌第一磨牙</h2><div id="english" lang="en">Maxillary first molar</div></div>
+        <div class="steps"><button data-action="prev" title="上一牙位" aria-label="上一牙位"><i data-icon="ChevronLeft"></i></button><button data-action="next" title="下一牙位" aria-label="下一牙位"><i data-icon="ChevronRight"></i></button></div>
+      </div>
+      <div id="facts"></div>
+      <div class="variants" id="variants" hidden></div>
+    </section>
+    <section class="notes">
+      <div class="tabs" role="group" aria-label="图册内容"><button data-tab="notes">形态要点</button><button data-tab="dims">画牙尺寸</button><button data-tab="refs">图册对照</button></div>
+      <div id="detail"></div>
+    </section>
+  </aside>
+</main>
+<footer class="wrap">
+  <div><i data-icon="Info"></i>模型为教学示意，根管形态存在个体差异，不能用于诊断或治疗规划。</div>
+  <button data-action="refs">建模说明与来源<i data-icon="ArrowUpRight"></i></button>
+</footer>
+<dialog id="dialog" aria-labelledby="dialogTitle"><div class="dialog-head"><h2 id="dialogTitle"></h2><button data-action="close" aria-label="关闭"><i data-icon="X"></i></button></div><div id="dialogBody"></div></dialog>
+</body>
+</html>
