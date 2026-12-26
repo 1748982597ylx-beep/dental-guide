@@ -58,6 +58,15 @@ function dims(){
   return '<table><thead><tr><th>项目</th><th>换算原大 / mm</th><th>二倍框架 / mm</th></tr></thead><tbody>'+
    [1,3,0,4,2,5].map(i=>'<tr><td>'+['冠宽','冠长','颈宽','根长','冠厚','颈厚'][i]+'</td><td>'+model.size[i]+'</td><td>'+model.size[i]*2+'</td></tr>').join('')+'</tbody></table>';
 }
+function ctReference(){
+  const [fdi,desc,paper]=window.ctGuide[base()]||[0,'按图册和教材拟合牙体与髓腔。本牙型没有使用同名牙的显微 CT 标本。'];
+  const url=paper?.startsWith('PMC')?'https://pmc.ncbi.nlm.nih.gov/articles/'+paper+'/':'https://pubmed.ncbi.nlm.nih.gov/'+paper+'/';
+  const lines=[];
+  if(fdi)lines.push(link('https://a-kato.agu.ac.jp/English/bottom.html','爱知学院大学 · '+fdi+' 牙'));
+  if(paper)lines.push(link(url,'显微 CT 研究'));
+  return '<h3>本牙的建模依据</h3><p>'+desc+'</p>'+(lines.length?'<div class="jump">'+lines.join('')+'</div>':'')+
+    '<p class="small">'+(fdi?'同名牙标本仅供形态参考。':'未用同牙型的扫描网格。')+'当前为拟合教学模型。</p>';
+}
 function detail(){
   const d=info(),[box,draw,out,inside]=d.pages;
   setPressed($$('[data-tab]'),'tab',S.tab);
@@ -71,7 +80,7 @@ function detail(){
   }else{
     html='<h3>《画牙图册 2028》</h3><p>二倍框架第 '+box+' 页，描绘与髓腔第 '+draw+' 页。'+(mirror(S.id)?'左侧模型按图册右侧牙镜像。':'')+'</p>'+
       '<h3>《口腔解剖生理学》第 8 版</h3><p>第二章 · 外形第 '+out+' 页，髓腔第 '+inside+' 页。按教材印刷页码查阅。</p>'+
-      '<h3>邓迪大学牙科学院</h3><p>打开同牙型的三维教学模型，比较牙冠轮廓和髓腔走向。</p>'+guideLinks()+'<p class="small">外部模型的侧别、牙根及根管形态可能不同。</p>';
+      ctReference()+'<h3>邓迪大学牙科学院</h3><p>打开同牙型的三维教学模型，比较牙冠轮廓和髓腔走向。</p>'+guideLinks()+'<p class="small">外部模型的侧别、牙根及根管形态可能不同。</p>';
   }
   $('detail').innerHTML=html;
 }
@@ -141,8 +150,8 @@ function section(axis,mid=false){
   S.mode='cut';S.axis=axis;
   const [a,c,,r,b]=model.size;
   const k=base();
-  const z0=({11:.55,12:.45,14:1.94,15:1.52,16:2.12,17:1.9,46:1.41,47:1.33})[k]||0;
-  const x0=({13:.18,16:1.83,17:1.57,43:.17,44:.165,45:.125,46:1.98,47:1.67})[k]||0;
+  const z0=({11:.55,12:.45,14:1.83,15:1.49,16:1.97,17:1.84,46:1.37,47:1.27})[k]||0;
+  const x0=({13:.18,16:1.83,17:1.57,43:.17,44:.218,45:.04,46:1.98,47:1.67})[k]||0;
   S.depth=(axis===1?100*(c*.87+r*(mid?.47:.027))/(c*.87+r*.942):50-100*(axis===0?x0/a:z0/b)/.924);
   view(['near','top','front'][axis]);
 }
@@ -151,7 +160,7 @@ function changeMode(mode){
   stopSpin();
   if(mode==='cut'){
     const k=base();
-    section(k===47&&S.alt?1:(k%10<6&&k%10>2)||((k===41||k===42)&&S.alt)?0:2,S.alt===1);
+    section((k===47||k===17||k===44)&&S.alt?1:(k%10<6&&k%10>2)||((k===41||k===42)&&S.alt)?0:2,S.alt===1);
   }else{
     if(S.mode==='cut')view('free');
     if(S.mode!==mode)S.group=0;
@@ -289,7 +298,7 @@ function request(k){
   if(window.teeth[k])return Promise.resolve();
   if(!pending[k])pending[k]=new Promise((resolve,reject)=>{
     const el=document.createElement('script');
-    el.src='models/'+k+'.js?rev=2';el.async=true;
+    el.src='models/'+k+'.js?rev=3';el.async=true;
     el.onload=()=>window.teeth[k]?resolve():reject(Error('模型不完整'));
     el.onerror=()=>reject(Error('模型加载失败'));
     document.head.append(el);
@@ -310,7 +319,7 @@ async function load(reason='tooth'){
     if(reason==='variant'){
       if(base()===47)section(1,true);
       else if(base()===45){S.mode='outer';view('top');}
-      else if(base()===41||base()===42){S.mode='glass';view('near');}
+      else if(base()===41||base()===42||base()===44){S.mode='glass';view('near');}
       else if(S.mode==='cut')section(1,true);
       else{if(S.mode==='outer')S.mode='glass';view('free');}
     }else if(reason==='tooth'&&S.mode==='cut')section(S.axis);
@@ -422,6 +431,8 @@ function references(){
   modal('资料来源与使用范围',
     '<h3>图册与教材</h3><p>以新羊羊《画牙图册 2028》的五面观和二倍框架为依据，结合《口腔解剖生理学》第 8 版第二章第六节、第九节，独立构建牙体与髓腔网格。</p>'+
     '<p class="small">'+nameText()+' · 图册第 '+box+'、'+draw+' 页。教材印刷页第 '+s+'、'+p+' 页。</p>'+
+    ctReference()+
+    '<h3>离体牙显微 CT</h3><p>'+link('https://a-kato.agu.ac.jp/English/bottom.html','爱知学院大学 · 口腔解剖学讲座')+' 公开了 16、46、44、35、21、22 牙的分层数据。本站参考六颗标本的局部测量值，按教材重建典型形态。单颗牙的形态不能代表人群平均值。</p><p class="small">'+link('https://pubmed.ncbi.nlm.nih.gov/18386082/','Kato 与 Ohno · 显微 CT 建模方法')+'。本网站未转载原始扫描网格或教材原图。</p>'+
     '<h3>三维模型怎样读</h3><p>以图册 14 种右侧恒牙为原型，左侧为镜像，未收录第三磨牙和乳牙。珊瑚红表示髓腔的空间轮廓。透视会叠加不同深度的结构，剖切只显示当前切面实际经过的髓腔。切换观察面可检查重叠的根管。</p>'+
     '<p style="margin-top:8px">牙冠、牙颈和牙根按图册六项框架尺寸校准。各牙位的切缘、牙尖、嵴和窝沟参照五面图塑形，髓腔结合纵剖及横剖图拟合。二维图中未给出的深度、曲率和根管路径为教学推定。根尖封闭，未重建细小分支、根尖孔及独立的釉质层。模型未经独立专业审校，不能用于个体测量、诊断或治疗规划。</p>'+
     '<h3>同牙型的外部模型</h3><p>'+link('https://sketchfab.com/DundeeDental/collections/dundee-tooth-morphology-574c456663334fe89c78503a975dc946','邓迪大学牙科学院 · Dundee Tooth Morphology')+'</p><p class="small">当前牙型的公开原作可在 Sketchfab 打开，侧别与根管类型可能不同。本站没有转载其模型文件。</p>'+guideLinks()+

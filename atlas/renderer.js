@@ -109,9 +109,9 @@ window.Tooth3D = (() => {
       const glint=Math.pow(Math.max(0,.624*X+.054*Y+.779*Z),64);
       let R,G,B,A=255;
       if(pulp) {
-        const light=(.55+.49*key+.10*fill+.15*rim)*(1-.57*ao);
-        const hi=46*spec+25*glint+27*edge;
-        R=244*light+26+hi; G=154*key+24+hi-64*ao; B=103*key+41+hi-40*ao;
+        const light=(.47+.58*key+.136*fill+.162*rim)*(1-.68*ao);
+        const hi=41*spec+20*glint+24*edge;
+        R=238*light+29+hi; G=131*key+22+hi-56*ao+28*fill; B=83*key+35+hi-43*ao+16*fill;
       } else if (ghost){
         const bright=key*.48+.40+.18*rim+.117*fill;
         const hi=51*spec+25*glint+73*edge;
@@ -119,15 +119,22 @@ window.Tooth3D = (() => {
         A=118+127*edge+65*spec+37*glint-ao*56;
       } else {
         const e=enamel[i];
-        // Soft ivory body, cool transmitted rim and warmer reflected light
-        // in concavities. The occlusion field is sampled on the actual mesh.
-        const diffuse=(.485+.514*key+.123*rim+.129*fill)*(1-.694*ao);
-        const stripe=Math.max(0,1-11.8*Math.abs(X+.35*Z)-2.3*Math.abs(Y-.284));
-        const hi=(spec*49+glint*29+stripe*25)*(.38+.62*e)*(1-ao);
-        const valley=Math.max(0,ao-.083)*e;
-        R=(246+9*e)*diffuse+hi+15*rim+3*edge+23*valley;
-        G=(212+38*e)*diffuse+hi+19*rim+8*edge-12*valley;
-        B=(169+69*e)*diffuse+hi+28*rim+23*edge+9*(1-key)-39*valley;
+        // Softbox above the facial side. Warm dentin shows through at
+        // the neck, with cooler enamel and transmitted light over cusp tips.
+        const ax=Math.max(0,Math.min(1,y/cam.crown));
+        const tip=smooth((ax-.56)*2.23)*e;
+        const bodyY=.81*Y-.49*X+.298*Z;
+        const bounce=Math.max(0,-.293*Y+.757*X+.53*Z);
+        const scatter=.10*rim+.073*fill+.086*bounce+.048*edge;
+        const diffuse=(.387+.523*key+.053*bodyY+scatter)*(1-.77*ao);
+        const box=Math.max(0,1-7.4*Math.abs(X+.385*Z+.061*Y)-2.02*Math.abs(Y-.303));
+        const satiny=Math.pow(Math.max(0,.862*Z+.369*Y-.348*X),12);
+        const hi=(spec*32+glint*14+box*box*38+satiny*11)*(.32+.68*e)*(1-ao);
+        const groove=Math.max(0,ao-.067)*e, cool=tip*(.73+.35*sheen);
+        const pa=(3+15*rim+21*edge)*(.53+.47*e);
+        R=(242+11*e-6*cool)*diffuse+hi+pa+32*groove;
+        G=(202+42*e+2*cool)*diffuse+hi+pa+2*rim-14*groove+1.5*edge;
+        B=(154+65*e+13*cool)*diffuse+hi+pa+15*rim+17*edge+16*(1-key)-52*groove;
       }
       work[t+4]=R;work[t+5]=G;work[t+6]=B;work[t+7]=A;
     }
@@ -228,7 +235,7 @@ window.Tooth3D = (() => {
     }
     k=Math.min(k,w/(2*xmax),h/(2*ymax))*zoom;
     const yc=yc0;
-    return {rot,w,h,k,cx:w*(.50+pan[0])-rot[1]*yc*k,cy:h*(.50+pan[1])+rot[4]*yc*k,mode,cut,opacity};
+    return {rot,w,h,k,crown:dims[1],cx:w*(.50+pan[0])-rot[1]*yc*k,cy:h*(.50+pan[1])+rot[4]*yc*k,mode,cut,opacity};
   }
   // Skip callouts hidden behind another root in this particular projection.
   function occluded(cam,x,y,z,shell,tolerance) {

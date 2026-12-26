@@ -23,13 +23,15 @@ window.atlasNotes={
  cue:'先比较两尖高度，再标出较短的中央沟。画邻面时，将髓角放在牙冠靠颈部的位置。',focus:['top','看短中央沟']},
 16:{name:'第一磨牙',en:'First molar',pages:[8,'23–24','31–33','55–56'],facts:['三根','三根管','四个髓角'],
  surface:'咬合面呈斜方形，近舌尖最大。近舌尖和远颊尖的三角嵴相连成斜嵴，分隔中央窝和远中窝。远中舌沟从远中窝斜向舌面。',
- pulp:'髓室低矮，颊舌径最大。近颊、近舌髓角高于远中两髓角。髓室底三个根管口呈三角形，近颊口较扁，舌侧口较大。',
+ pulp:'髓室低矮，颊舌径最大。近颊、近舌髓角高于远中两髓角。髓室底三个根管口呈三角形，近颊口较扁，舌侧口较大。横剖根中段，比较三个根管的截面和偏心程度。',
  cue:'从近中面画出颊、舌两侧根的分叉，再在颈缘附近定位髓室顶，比较两个近中髓角。',focus:['top','找斜嵴'],
  variants:['三根管','四根管 · MB2'],alt:{facts:['三根','四根管','四个髓角'],pulp:'近颊根内增加第二近颊根管（MB2），位置更靠舌侧。远颊根与舌根内各一管。本例画出两条独立的近颊根管，也存在汇合型。'}},
 17:{name:'第二磨牙',en:'Second molar',pages:[9,'25','33–34','56'],facts:['三根','三根管示例','四个髓角'],
  surface:'与上颌第一磨牙相比，远颊尖和远舌尖缩小，斜嵴减弱，斜嵴横沟较明显。三根较靠拢，向远中倾斜。这里展示四尖型。',
  pulp:'髓室形态与上颌第一磨牙相近，体积较小。此例三个根管口呈三角形排列，近颊根内也可能出现第二条根管。',
- cue:'先确定近舌尖所占的范围，再缩小远舌尖。注意三根靠拢并向远中偏斜。',focus:['top','看斜嵴横沟']},
+ cue:'先确定近舌尖所占的范围，再缩小远舌尖。注意三根靠拢并向远中偏斜。',focus:['top','看斜嵴横沟'],
+ variants:['三根管','近颊双管汇合'],alt:{facts:['三根','近颊根 2–1 型','四个髓角'],pulp:'近颊根的两条根管从不同位置进入根内，在根尖段汇合。切换到横剖，从根中段滑向根尖段，观察整颗牙的根管断面从四个变成三个。'}},
+
 41:{name:'中切牙',en:'Central incisor',pages:[10,'26','24','52–53'],facts:['单根','单根管','扁窄髓腔'],
  surface:'切缘平直，两切角近乎对称。切嵴接近牙体长轴，舌窝较浅。牙根近远中向扁，邻面有纵行凹陷，远中凹陷较深。',
  pulp:'髓腔细小，近远中剖面像狭长三角形。换到唇舌剖面，牙颈附近较宽，根管向根尖逐渐变细。',
@@ -47,7 +49,9 @@ window.atlasNotes={
 44:{name:'第一前磨牙',en:'First premolar',pages:[13,'29','29–30','55'],facts:['单根','单根管','舌髓角短小'],
  surface:'颊尖高大，舌尖短小，冠向舌侧倾斜。两尖的三角嵴相连成横嵴，分出较小的近中窝和较大的远中窝。近中舌沟跨过边缘嵴。',
  pulp:'颊髓角高而长，舌髓角短钝，甚至不明显。牙颈部的髓腔多呈椭圆形，根管在接近根尖时明显收窄。',
- cue:'从邻面定出颊尖和短小的舌尖。再看咬合面，分清横嵴两侧的近中窝与远中窝。',focus:['top','找横嵴']},
+ cue:'从邻面定出颊尖和短小的舌尖。再看咬合面，分清横嵴两侧的近中窝与远中窝。',focus:['top','找横嵴'],
+ variants:['单根管','颊舌分叉'],alt:{facts:['单根','1–2 型','颊舌分叉'],pulp:'本例将一条根管分成颊、舌两支。舌侧支较细，离开主干后向舌侧弯曲。先从近中面观察分叉位置，再横剖根中段。'}},
+
 45:{name:'第二前磨牙',en:'Second premolar',pages:[14,'30','30–31','55'],facts:['单根','单根管','两尖型'],
  surface:'两尖型的颊、舌尖相对接近，咬合面偏椭圆，发育沟可呈 H 形或 U 形。此例画出 H 形沟。',
  pulp:'髓室颊舌径较大。颊、舌髓角均可辨认，颊髓角略高。根颈段以下，髓腔逐渐收窄成管。',
@@ -66,3 +70,16 @@ window.atlasNotes={
 };
 
 window.dundee = {"11": ["maxillary-left-central-incisor-c8a7c2d9280d4c92bc651cfa1459866a", "maxillary-left-central-incisor-endodontic-99a7eaceeb9448488901b2fb2af3a0c7"], "12": ["maxillary-lateral-incisor-5e89ddbfc6454e2e8e09c645574b8932", "maxillary-left-lateral-incisor-endodontic-4779673ffd7343adba33558f793b2e7c"], "13": ["maxillary-canine-bd930c9b9da14f2a9a8c9b130b0e08a2", "maxillary-canine-endodontic-1d050e51478e4cae804ccbe51f3ae54f"], "14": ["maxillary-first-premolar-f9b48a29d34f4923b683433f030c5c70", "maxillary-first-premolar-endodontic-5acfc8caa2c846ce8aef51f0f3403665"], "15": ["maxillary-second-premolar-69f3142830064588b000b04bea0ee09f", "maxillary-second-premolar-endodontic-b551fb116d374dc7bd6b9f5cc66bb462"], "16": ["maxillary-first-molar-e719a474ef7e4bd7abec508f85f1e984", "maxillary-first-molar-pulp-chamber-efcb762c4fab4a9b806b4abaf33e10dc"], "17": ["maxillary-second-molar-e035713849d1438791306e25235ac452", "maxillary-second-molar-pulp-chamber-44d983cdd6e24ec6b3595e0dce691abc"], "41": ["mandibular-left-central-incisor-90dcbf474e5a4d97b8783b7eb2b9c4b7", "mandibular-central-incisor-endodontic-0367e516f77247da9d59788b3366907b"], "42": ["mandibular-left-lateral-incisor-00fa4f74e10b4769830bf60469c65e27", "mandibular-lateral-incisor-endodontic-db1c8f60b4d6466ab6ab66f050a50209"], "43": ["mandibular-left-canine-1082011ab5aa46bb96b2af6a02a4ec0c", "mandibular-canine-endodontic-fccd755e6ae0475cb862992f2c89dbc9"], "44": ["mandibular-first-premolar-935637a703dc49eb9eeec9b15a8a5c4c", "mandibular-first-premolar-endodontic-189fb79055074ee087faed715054580d"], "45": ["mandibular-left-second-premolar-fe59fe04725446479bc1115bb12d0ad8", "mandibular-second-premolar-endodontic-63067111330b4ef18f1da968723af219"], "46": ["mandibular-first-molar-e1c919d6603846eca873154eeededdd6", "mandibular-first-molar-endodontic-c128349e00d94ed9a2acf1920e8aa231"], "47": ["mandibular-second-molar-b77dcbc5052e4740b87cdb1964649742", "mandibular-second-molar-endodontic-d20f4049ed2243c4b538df572075aa2d"]};
+// specimen = FDI as listed by the source, independent of the mirror display.
+window.ctGuide = {
+  11:[21,'参考切端向颈部的厚度变化和髓腔逐渐收窄的趋势。图册中的三个髓角示意年轻恒牙。'],
+  12:[22,'参考舌面凹陷、切角圆度与根管偏移。标本髓腔较细，教学模型按照图册保留较清楚的髓室。'],
+  14:[0,'参考离体上颌第一前磨牙髓室测量，拉开颊、舌髓角的高度差，调整根管口间距和扁度。','32133952'],
+  15:[0,'单根单管取自图册示例。可对照显微 CT 研究中的不同根管构型，观察颊舌向较宽的髓腔向根尖收细。','PMC5110470'],
+  16:[16,'以同名牙的牙尖相对位置、咬合面起伏、髓室宽厚与根管断面为参考。保留图册的斜嵴和两种根管教学示例。'],
+  17:[0,'咬合面按教材四尖型塑形。近颊根内两管汇合的示例参考 123 颗上颌第二磨牙的显微 CT 研究。','28106044'],
+  44:[44,'参考标本颊尖偏高、舌尖较弱及根管分支的形态。主模型按图册保留单管，切换「颊舌分叉」可看简化变异。','22341066'],
+  45:[35,'以对侧同名牙的起伏和髓腔轮廓校准两尖型。三尖 Y 形沟按图册和教材另建。'],
+  46:[46,'对照近中与远中根管的宽窄差异，保留扁长的远中单管。避开标本咬合面局部不连续区，按教材重建五尖和发育沟。','24139257'],
+  47:[0,'根据教材与显微 CT 研究，示意根管断面如何从连续的弧形变为分开的管腔。不同标本的连通位置会有差异。','15564874']
+};
