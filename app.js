@@ -103,8 +103,8 @@ function stepFigure(step,i,mode='normal'){
   const portrait=mode==='zoom'&&art.portrait?`<source media="(max-width:580px) and (orientation:portrait)" srcset="${vectorURL(art.portrait())}">`:'';
   const picture=`<picture>${portrait}${img}</picture>`;
   return `<figure class="procedure-figure">
-    ${mode==='normal'?`<button data-act="illustrate" data-index="${i}" aria-label="放大第 ${i+1} 步图解">
-      ${picture}<span>${icon('ZoomIn')}放大图解</span>
+    ${mode==='normal'?`<button data-act="movie" data-index="${i}" aria-label="播放第 ${i+1} 步三维动画">
+      ${picture}<span>${icon('CirclePlay')}播放三维动画</span>
     </button>`:picture}
     <figcaption>${art.caption}</figcaption>
   </figure>`;
@@ -114,7 +114,8 @@ function stepRow(step,index){
     <summary><b>${number(index+1)}</b><img class="step-mini" src="${stepArt(step).thumb}" alt=""><span>${step.title}</span>${step.tag?`<small class="${step.tag==='按需'?'condition':''}">${step.tag}</small>`:''}${icon('Plus','open-icon')}${icon('Minus','close-icon')}</summary>
     <div class="row-body">
       <div class="illustrated-step">${stepFigure(step,index)}${stepDetail(step)}</div>
-      <div class="row-actions"><button data-act="step" data-index="${index}">${icon('Play')}从这步讲解</button>
+      <div class="row-actions"><button data-act="illustrate" data-index="${index}" aria-label="放大第 ${index+1} 步图解">${icon('ZoomIn')}放大图解</button>
+        <button data-act="step" data-index="${index}">${icon('Play')}从这步讲解</button>
         <button data-act="share-step" data-index="${index}">${icon('QrCode')}分享这一步</button>
       </div>
     </div></details>`;
@@ -175,7 +176,7 @@ function renderGuide(){
       <a href="#guide/${id}">${icon('ChevronLeft')}返回${topic.name}图解</a>
       <h1>${flow.name}</h1>
       <div class="hero-cta">
-        <button class="btn primary" data-act="step" data-index="0">${icon('Play','play')}分步讲解</button>
+        <button class="btn primary" data-act="movie" data-index="0">${icon('Play','play')}三维动画</button>
         <a class="btn translucent" href="${pathFor('compare',id)}">${icon('ArrowLeftRight')}对比方案</a>
       </div></section>
       <section class="surface treatment" aria-label="治疗说明"><div class="tab-body">${stepList()}</div></section>`;
@@ -188,7 +189,7 @@ function renderGuide(){
         <h1>${topic.name}</h1>
         <p>${topic.intro}</p>
         <div class="hero-cta">
-          <button class="btn primary" data-act="step" data-index="0">${icon('Play','play')}分步讲解<small aria-hidden="true">${flow.steps.length}</small></button>
+          <button class="btn primary" data-act="movie" data-index="0">${icon('Play','play')}三维动画<small aria-hidden="true">${flow.steps.length} 步</small></button>
           <a class="btn translucent" href="${pathFor('compare',id)}">${icon('ArrowLeftRight')}对比方案</a>
         </div>
       </div>
@@ -266,7 +267,7 @@ function renderFAQ(){
 
 function render(){
   if(location.hash==='#main'&&page)return;
-  if(modal.open) hideModal();
+  if(modal.open) hideModal(true);
   const parts=location.hash.slice(1).split('/');
   const old=page, oldFlow=flow, wasTab=!!$('.subnav a:focus');
   page=has(routes,parts[0])?parts[0]:'guide';
@@ -288,9 +289,10 @@ function render(){
     if(page==='faq')renderFAQ();
     window.scrollTo(0,0);
   }
-  if(page==='guide'&&parts[2]==='steps'){
+  if(page==='guide'&&['steps','motion'].includes(parts[2])){
     const n=Number(parts[3]);
     requestAnimationFrame(()=>{
+      if(location.hash!=='#'+parts.join('/'))return;
       const row=Number.isInteger(n)&&$('#step-'+n,main);
       if(row){
         const label=document.createElement('div');
@@ -298,6 +300,7 @@ function render(){
         label.textContent=flow.name+' · '+flow.steps[n-1].phase+'　'+n+' / '+flow.steps.length;
         $('.row-body',row).prepend(label);
         jumpTo(n);
+        if(parts[2]==='motion'&&location.hash==='#'+parts.join('/'))showSlide(n,false,false,true);
       }else $('.treatment')?.scrollIntoView({block:'start'});
     });
   }else if(!old&&page==='guide'&&tab!=='steps')requestAnimationFrame(()=>$('.treatment')?.scrollIntoView({block:'nearest'}));
@@ -305,6 +308,7 @@ function render(){
 }
 
 function showModal(kind,body){
+  stopPlayback();
   modal.className=kind;
   modal.innerHTML=body;
   if(!modal.open){
@@ -313,11 +317,26 @@ function showModal(kind,body){
   }
   modal.scrollTop=0;
 }
-function hideModal(){
+function hideModal(navigating=false){
+  stopPlayback();
+  continuous=false;
+  const direct=!navigating&&location.hash.startsWith('#guide/'+flow.key+'/motion/');
   modal.close();
   modal.innerHTML='';
   drawing=null;
   document.body.classList.remove('has-dialog');
+  if(direct){
+    const n=Number(location.hash.split('/').at(-1));
+    if(flow.steps[n-1]){
+      history.replaceState(null,'',stepPath(flow.key,n));
+      const label=$('.shared-context',main);
+      if(label){
+        label.textContent=flow.name+' · '+flow.steps[n-1].phase+'　'+n+' / '+flow.steps.length;
+        $('#step-'+n+' .row-body',main).prepend(label);
+      }
+      jumpTo(n);
+    }
+  }
 }
 function toggledLabels(button){
   const scope=button.closest('.hero,dialog');
@@ -395,13 +414,170 @@ function zoomView(i){
   };
 }
 
-function showSlide(n, large=expanded, pictures=modal.open&&modal.classList.contains('pictures')){
+
+// Reuse one WebGL context, even during continuous playback of a long course.
+let stage3d,studio3d,loading3d,activePlayer,playbackSpeed=1,continuous=false;
+function load3D(){
+  if(typeof THREE!=='undefined')return Promise.resolve();
+  if(!loading3d)loading3d=new Promise((resolve,reject)=>{
+    const s=document.createElement('script');
+    s.src='three.min.js?v=4';
+    s.onload=resolve;
+    s.onerror=()=>{loading3d=null;s.remove();reject(new Error('3D library unavailable'))};
+    document.head.append(s);
+  });
+  return loading3d;
+}
+function stopPlayback(){
+  activePlayer?.dispose();activePlayer=null;
+}
+function movieBody(step,index){
+  return `<article class="player">
+    <div class="shot-head"><h3>${step.title}</h3>${step.tag?`<span>${step.tag}</span>`:''}</div>
+    <div class="viewport">
+      <p class="loading" role="status">正在准备三维模型…</p>
+      <div class="view-help">${icon('MousePointerClick')}拖动旋转</div>
+      <div class="view-controls">
+        ${btn('in','放大模型','Plus')+btn('out','缩小模型','Minus')+btn('origin','恢复视角','Scan')}
+      </div>
+      <div class="model-note">教学示意 · 时长与比例经简化</div>
+    </div>
+    <div class="cue-strip" aria-label="分段动作"></div>
+    <div class="play-controls">
+      <button class="play-toggle" data-act="playing" aria-label="播放动画">${icon('Play')}</button>
+      ${btn('replay','重新播放','RefreshCcw')}
+      <input type="range" min="0" max="1000" value="0" step="1" aria-label="动画进度">
+      <output class="clock">0:00</output>
+      <select class="rate" aria-label="播放速度">${[.5,.75,1,1.5].map(v=>`<option value="${v}" ${playbackSpeed===v?'selected':''}>${v}×</option>`).join('')}</select>
+      <button class="autoplay" data-act="continuous" aria-pressed="${continuous}"><i></i>连播</button>
+    </div>
+    <div class="still-fallback" hidden><p>当前设备无法显示三维画面，以下为本步的图解。</p>${stepFigure(step,index,'zoom')}</div>
+  </article>`;
+}
+async function playStep(selected,index){
+  const step=selected.steps[index],panel=$('.player',modal),port=$('.viewport',panel);
+  const abort=new AbortController();
+  const listen=(obj,event,callback)=>obj.addEventListener(event,callback,{signal:abort.signal});
+  let frame,resize,scene,canvas,ready=false;
+  const player=activePlayer={dispose(){
+    cancelAnimationFrame(frame);resize?.disconnect();abort.abort();
+    if(ready){canvas?.remove();studio3d.release(stage3d.root)}
+  }};
+  function failed(error){
+    if(activePlayer!==player)return;
+    console.warn('3D unavailable',error);stopPlayback();
+    for(const elem of $$('.viewport,.cue-strip,.play-controls',panel))elem.hidden=true;
+    $('.still-fallback',panel).hidden=false;
+  }
+  try{
+    await load3D();
+    if(activePlayer!==player||!panel.isConnected)return;
+    studio3d??=dentalStudio(THREE);
+    stage3d??=studio3d.stage();
+    canvas=stage3d.canvas;ready=true;
+    canvas.setAttribute('aria-label',step.title+'，可拖动旋转三维模型');
+    canvas.setAttribute('role','img');
+    port.prepend(canvas);
+    scene=procedureMotion(studio3d,stage3d.root,selected.key,step);
+    const slider=$('[type=range]',panel),clock=$('.clock',panel),toggle=$('.play-toggle',panel),strip=$('.cue-strip',panel);
+    const camera={x:0,y:0,zoom:1},duration=scene.seconds;
+    let playing=false,elapsed=0,last=0,drag,seekResume=false,current=-1;
+    const pauseIcon='<svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="1.3"/><rect x="14" y="4" width="5" height="16" rx="1.3"/></svg>';
+    const stamp=n=>'0:'+number(Math.floor(n));
+    strip.innerHTML=scene.cues.map((cue,i)=>`<button data-act="cue" data-index="${i}" aria-label="第 ${i+1} 段，${cue}"><b>${i+1}</b><span>${cue}</span></button>`).join('');
+    const cues=$$('button',strip);
+    function paint(){
+      if(activePlayer!==player)return;
+      const t=elapsed/duration;
+      const pos=Math.min(2,Math.floor(t*3));
+      if(pos!==current){
+        current=pos;
+        cues.forEach((b,i)=>b.setAttribute('aria-current',String(pos===i)));
+      }
+      const width=port.clientWidth,height=port.clientHeight;
+      if(!width||!height)return;
+      stage3d.render(scene.at(t),width,height,camera);
+      const n=Math.round(t*1000);
+      slider.value=n;
+      slider.style.setProperty('--progress',n/10+'%');
+      slider.setAttribute('aria-valuetext',stamp(elapsed)+' / '+stamp(duration));
+      clock.value=stamp(elapsed)+' / '+stamp(duration);
+    }
+    function tick(now){
+      if(!playing||activePlayer!==player)return;
+      if(last)elapsed=Math.min(duration,elapsed+Math.min(.16,(now-last)/1000)*playbackSpeed);
+      last=now;
+      try{paint()}catch(e){failed(e);return}
+      if(elapsed>=duration){
+        play(false);
+        if(continuous&&index+1<selected.steps.length&&activePlayer===player)showSlide(index+2,expanded,false,true);
+      }else frame=requestAnimationFrame(tick);
+    }
+    function play(value){
+      cancelAnimationFrame(frame);last=0;playing=value;
+      if(playing){
+        if(elapsed>=duration)elapsed=0;
+        frame=requestAnimationFrame(tick);
+      }
+      toggle.innerHTML=value?pauseIcon:icon(elapsed>=duration?'RefreshCcw':'Play');
+      toggle.title=value?'暂停动画':elapsed>=duration?'重新播放本步':'播放动画';
+      toggle.setAttribute('aria-label',toggle.title);
+    }
+    const zoom=n=>{camera.zoom=Math.max(.75,Math.min(2.65,camera.zoom*n));paint()};
+    listen(panel,'click',e=>{
+      const b=e.target.closest('button');if(!b)return;
+      switch(b.dataset.act){
+        case 'cue':elapsed=duration*Number(b.dataset.index)/3;paint();play(true);break;
+        case 'playing':play(!playing);break;
+        case 'replay':elapsed=0;paint();play(true);break;
+        case 'continuous':
+          continuous=!continuous;b.setAttribute('aria-pressed',String(continuous));
+          if(continuous&&!playing)play(true);break;
+        case 'origin':Object.assign(camera,{x:0,y:0,zoom:1});paint();break;
+        case 'in':zoom(1.21);break;
+        case 'out':zoom(1/1.21);break;
+      }
+    });
+    listen($('.rate',panel),'change',e=>playbackSpeed=Number(e.target.value));
+    listen(slider,'pointerdown',()=>{seekResume=playing;play(false)});
+    listen(slider,'input',()=>{
+      elapsed=Number(slider.value)/1000*duration;play(false);paint();
+    });
+    function finishSeek(){
+      if(seekResume&&elapsed<duration)play(true);
+      seekResume=false;
+    }
+    listen(slider,'change',finishSeek);
+    listen(slider,'pointerup',finishSeek);
+    listen(slider,'pointercancel',finishSeek);
+    listen(canvas,'pointerdown',e=>{
+      if(!e.isPrimary)return;
+      canvas.setPointerCapture(e.pointerId);
+      drag={sx:e.clientX,sy:e.clientY,x:camera.x,y:camera.y};
+    });
+    listen(canvas,'pointermove',e=>{
+      if(!drag||!e.isPrimary)return;
+      camera.x=drag.x-(e.clientX-drag.sx)*.009;
+      camera.y=Math.max(-1.18,Math.min(1.17,drag.y+(e.clientY-drag.sy)*.007));
+      paint();
+    });
+    listen(canvas,'lostpointercapture',()=>drag=null);
+    listen(canvas,'webglcontextlost',e=>{e.preventDefault();failed('WebGL context lost');stage3d=null});
+    listen(document,'visibilitychange',()=>{if(document.hidden)play(false)});
+    resize=new ResizeObserver(()=>paint());resize.observe(port);
+    paint();$('.loading',port).remove();
+    play(continuous||!matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }catch(error){failed(error)}
+}
+
+
+function showSlide(n,large=expanded,pictures=modal.open&&modal.classList.contains('pictures'),movie=modal.open&&modal.classList.contains('movie')){
   expanded=large;
   const overview=large&&page!=='guide';
-  const withGuide=large&&flow.primary&&!pictures;
+  const withGuide=large&&flow.primary&&!pictures&&!movie;
   const start=overview||withGuide?0:1, count=flow.steps.length, end=overview?0:count+(withGuide?3:0);
   slide=Math.min(Math.max(n,start),end);
-  const heading=overview?routes[page][1]:flow.name+(pictures?'<span> · 逐步看图</span>':large?'<span> · 演示模式</span>':'<span> · 治疗流程</span>');
+  const heading=overview?routes[page][1]:flow.name+(movie?'<span> · 三维动画</span>':pictures?'<span> · 逐步看图</span>':large?'<span> · 演示模式</span>':'<span> · 治疗流程</span>');
   let content;
   if(overview){
     content=page==='compare'?`<div class="presentation-overview"><h3>${comparisons[group].title}</h3>${compareTable()}<p>${comparisons[group].note}</p></div>`
@@ -415,14 +591,16 @@ function showSlide(n, large=expanded, pictures=modal.open&&modal.classList.conta
   }else if(slide<=count){
     const step=flow.steps[slide-1];
     const label=`第 ${number(slide)} / ${count} 步 · ${step.phase}${step.tag?' · '+step.tag:''}`;
-    content=pictures?`<div class="art-focus">
+    content=movie?movieBody(step,slide-1):pictures?`<div class="art-focus">
         <h3>${step.title}${step.tag&&!step.title.includes(step.tag)?`<small>${step.tag}</small>`:''}</h3>
         ${stepFigure(step,slide-1,'zoom')}
-        <button class="btn secondary compact" data-act="show-copy">${icon('BookOpenText')}看这步讲解</button>
+        <div class="focus-tools"><button class="btn primary compact" data-act="movie" data-index="${slide-1}">${icon('CirclePlay')}三维动画</button>
+        <button class="btn secondary compact" data-act="show-copy">${icon('BookOpenText')}看这步讲解</button></div>
       </div>`:`<div class="slide teaching">
       <div class="slide-art">${stepFigure(step,slide-1)}</div>
       <section><span class="eyebrow">${label}</span>
         <h3>${step.title}</h3>${stepDetail(step,true)}
+        <button class="line-action" data-act="illustrate" data-index="${slide-1}">${icon('ZoomIn')}放大静态图解</button>
       </section></div>`;
   }else{
     const key=['fit','risk','care'][slide-count-1];
@@ -431,12 +609,12 @@ function showSlide(n, large=expanded, pictures=modal.open&&modal.classList.conta
     </section></div>`;
   }
   const savedFocus=modal.open&&document.activeElement?.dataset.act;
-  showModal('slides'+(large?' presenting':'')+(pictures?' pictures':''),`
+  showModal('slides'+(large?' presenting':'')+(pictures?' pictures':'')+(movie?' movie':''),`
     <div class="dialog-head">
       <h2 id="modal-title">${heading}</h2>
-      <div class="tools">${large?'<button data-act="close" class="btn secondary compact">'+icon('Minimize')+'退出演示</button>':btn('expand','进入演示模式','Maximize')+closeBtn()}</div>
+      <div class="tools">${movie?'<button class="line-action" data-act="show-copy">'+icon('BookOpenText')+'图文讲解</button>'+btn('share-motion','分享本步动画','QrCode'):''}${large?'<button data-act="close" class="btn secondary compact">'+icon('Minimize')+'退出演示</button>':btn('expand','进入演示模式','Maximize')+closeBtn()}</div>
     </div>
-    <div class="slide-main" aria-live="polite">${content}</div>
+    <div class="slide-main" aria-live="${movie?'off':'polite'}">${content}</div>
     ${!overview?`<div class="slide-footer">
       <button class="btn secondary compact" data-act="prev" ${slide===start?'disabled':''}>${icon('ChevronLeft')}上一步</button>
       <label class="slide-jump">
@@ -449,6 +627,10 @@ function showSlide(n, large=expanded, pictures=modal.open&&modal.classList.conta
       </label>
       <button class="btn primary compact" data-act="next" data-end="${end}">${slide===end?'完成':'下一步'}${icon(slide===end?'Check':'ChevronRight')}</button>
     </div>`:''}`);
+  if(movie){
+    if(location.hash.startsWith('#guide/'+flow.key+'/motion/'))history.replaceState(null,'','#guide/'+flow.key+'/motion/'+slide);
+    playStep(flow,slide-1);
+  }
   if(savedFocus){
     const focusTarget=$('[data-act="'+savedFocus+'"]:not(:disabled)',modal)||$('[data-act="next"]',modal);
     focusTarget?.focus({preventScroll:true});
@@ -475,16 +657,16 @@ function shareTitle(){
   if(page==='guide'&&tab==='steps')return flow.name+' · 治疗流程';
   return topic.name+' · '+(page==='faq'?'常见问题':tab==='steps'?'修复讲解':panels[tab][1]);
 }
-function share(n){
-  const link=n?publicURL+stepPath(flow.key,n):urlFor();
+function share(n,movie=false){
+  const link=movie?publicURL+'#guide/'+flow.key+'/motion/'+n:n?publicURL+stepPath(flow.key,n):urlFor();
   showModal('share-dialog',`
-    <div class="dialog-head"><h2 id="modal-title">分享给患者</h2>${closeBtn()}</div>
+    <div class="dialog-head"><h2 id="modal-title">${movie?'分享本步动画':'分享给患者'}</h2>${closeBtn()}</div>
     <section class="share-body">
-      <h3>${n?flow.name+' · 第 '+n+' 步<br>'+flow.steps[n-1].title:shareTitle()}</h3><p>用手机扫码，带走这份讲解</p>
+      <h3>${n?flow.name+' · 第 '+n+' 步<br>'+flow.steps[n-1].title:shareTitle()}</h3><p>${movie?'用手机扫码，直接观看这一步的三维演示':'用手机扫码，带走这份讲解'}</p>
       <canvas aria-label="当前主题二维码"></canvas>
       <input readonly value="${link}" aria-label="分享链接">
       <div class="share-buttons">
-        <button class="btn secondary" data-act="print" data-index="${n||0}">${icon('Printer')}${n?'打印这一步':'打印讲解单'}</button>
+        ${movie?'<button class="btn secondary" data-act="resume-motion">'+icon('MoveLeft')+'返回动画</button>':`<button class="btn secondary" data-act="print" data-index="${n||0}">${icon('Printer')}${n?'打印这一步':'打印讲解单'}</button>`}
         <button class="btn primary" data-act="copy">${icon('Link2')}复制链接</button>
       </div>
       ${!n&&page==='guide'?`<button class="print-link" data-act="print-full">${icon('Printer')}打印全部步骤（${flow.steps.length} 步）</button>`:''}
@@ -528,7 +710,7 @@ function references(){
   const pages={implant:'34–40',bridge:'27–30',adhesive:'30–33',partial:'23–27',full:'54–62',overdenture:'37–38、54–62',archFixed:'37–38、54–62',crown:'9–10、13–17',inlay:'9、11–12、15–17',veneer:'9–11、15–17',filling:'7–8、15–17',composite:'7–10、15–17'};
   showModal('ref-dialog',`
     <div class="dialog-head"><h2 id="modal-title">资料来源</h2>${closeBtn()}</div>
-    <section><p>本页参考公开诊疗指南、专业规范和患者教育资料整理。流程中的问题和提示为便于沟通而编写。操作图为分步绘制的矢量示意，结构概览和问诊场景使用人工智能生成的插图。结构、比例、颜色及牙齿或种植体数量仅供示意。</p>
+    <section><p>本页参考公开诊疗指南、专业规范和患者教育资料整理。流程中的问题和提示为便于沟通而编写。三维动画用简化模型说明动作，时间经过压缩。模拟位置、顺序和器械用法仅供沟通，不作实际操作依据。静态操作图为矢量示意，结构概览和问诊场景使用人工智能生成的插图。结构、比例、颜色及牙齿或种植体数量仅供示意。</p>
     ${keys.map((k,i)=>`<a href="${sources[k][1]}" target="_blank" rel="noopener noreferrer"><span>[${i+1}]　${sources[k][0]}${k==='national'&&page==='guide'?' · 可参阅第 '+pages[flow.key]+' 页':''}</span>${icon('ArrowUpRight')}</a>`).join('')}
     <p>图文未经独立临床审校，不能替代面诊、知情同意或医嘱。治疗流程是常见示例，步骤数不代表就诊次数。</p></section>`);
 }
@@ -556,6 +738,8 @@ document.addEventListener('click', e=>{
   switch(b.dataset.act){
     case 'back-to-show':drawing=null;showSlide(0,true);break;
     case 'share':share();break;
+    case 'share-motion':share(slide,true);break;
+    case 'resume-motion':showSlide(slide,expanded,false,true);break;
     case 'copy':copyURL(b);break;
     case 'print':printGuide(i||0);break;
     case 'print-full':printGuide(0,true);break;
@@ -570,8 +754,9 @@ document.addEventListener('click', e=>{
     }
     case 'present':present();break;
     case 'expand':present(slide);break;
-    case 'illustrate':showSlide(i+1,modal.open&&expanded,true);break;
-    case 'show-copy':showSlide(slide,expanded,false);break;
+    case 'movie':showSlide(i+1,modal.open&&expanded,false,true);break;
+    case 'illustrate':showSlide(i+1,modal.open&&expanded,true,false);break;
+    case 'show-copy':showSlide(slide,expanded,false,false);break;
     case 'step':showSlide(i+1,false);break;
     case 'prev':showSlide(slide-1);break;
     case 'next':slide===Number(b.dataset.end)?hideModal():showSlide(slide+1);break;
@@ -604,7 +789,7 @@ document.addEventListener('fullscreenchange',()=>{
   if(!document.fullscreenElement && modal.open && modal.dataset.fullscreen==='yes')hideModal();
 });
 document.addEventListener('keydown',e=>{
-  if(e.target.tagName==='SELECT'||!modal.open||!modal.classList.contains('slides')||page!=='guide'||e.metaKey||e.altKey||e.ctrlKey)return;
+  if(['SELECT','INPUT'].includes(e.target.tagName)||!modal.open||!modal.classList.contains('slides')||page!=='guide'||e.metaKey||e.altKey||e.ctrlKey)return;
   if(['ArrowLeft','ArrowRight'].includes(e.key)){
     e.preventDefault();showSlide(slide+(e.key==='ArrowRight'?1:-1));
   }

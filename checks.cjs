@@ -1,4 +1,4 @@
-// Structural checks for site content and static dependencies. Run with node checks.cjs.
+// Check site content, dependencies, models and timelines. Run with node checks.cjs.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
@@ -95,4 +95,52 @@ for(const c of Object.values(comparisons)){
 }
 for(const [,k] of read('app.js').matchAll(/icon\('([A-Z]\w*)'/g))assert(k in icons,k);
 new vm.Script(read('app.js'));
+// Construct every animation without a browser. Ignore titles, narration and
+// random object IDs. Compare visible geometry and poses, including a seek back.
+const T = require('./three.min.js');
+const {studio,make} = vm.runInThisContext(
+  read('anatomy.js')+'\n'+read('motion.js')+'\n;({studio:dentalStudio,make:procedureMotion})'
+);
+const {createHash}=require('node:crypto');
+const hash=data=>createHash('sha256').update(data).digest('hex');
+const kit=studio(T), root=new T.Group(), clips=new Map(), geometryCache=new WeakMap();
+function pose(scene,t,label){
+  const view=scene.at(t);
+  assert(Object.values(view).every(Number.isFinite)&&view.width>0&&view.height>0,label);
+  root.updateMatrixWorld(true);
+  const parts=[JSON.stringify(view)];
+  root.traverseVisible(o=>{
+    if(!o.isMesh)return;
+    const pos=o.geometry.attributes.position;
+    let saved=geometryCache.get(pos);
+    if(saved?.version!==pos.version){
+      assert(pos.count>0&&pos.array.every(Number.isFinite),label+' geometry');
+      saved={version:pos.version,shape:hash(pos.array)};
+      geometryCache.set(pos,saved);
+    }
+    const transform=o.matrixWorld.elements;
+    assert(transform.every(Number.isFinite),label+' transform');
+    parts.push(saved.shape,o.material.color.getHexString(),o.material.opacity,
+      transform.map(n=>Math.round(n*1000)).join(','));
+  });
+  assert(parts.length>1,label+' empty scene');
+  return hash(parts.join('/'));
+}
+for(const [key,f] of Object.entries(flows)){
+  for(const [i,step] of f.steps.entries()){
+    const label=key+'/'+(i+1)+' '+step.title,scene=make(kit,root,key,step);
+    assert(scene.cues.length===3&&scene.cues.every(c=>c.trim())&&scene.seconds>0,label);
+    const frames=[0,.15,.345,.52,.72,.91,1].map(t=>pose(scene,t,label));
+    assert(new Set(frames).size>=3,label+' static');
+    assert.equal(pose(scene,.345,label),frames[2],label+' seek');
+    const signature=hash(frames.join('/'));
+    assert(!clips.has(signature),label+' repeats '+clips.get(signature));
+    clips.set(signature,label);
+    const code=qr(0,'M');code.addData(home+'#guide/'+key+'/motion/'+(i+1));code.make();
+    kit.release(root);
+    assert.equal(root.children.length,0);
+  }
+}
+assert.equal(clips.size,total);
+console.log(clips.size+' distinct 3D timelines with replay and share links.');
 console.log(Object.keys(topics).length+' topics, '+art.size+' topic images, '+Object.keys(comparisons).length+' comparisons, '+Object.keys(sources).length+' sources. Checks passed.');
