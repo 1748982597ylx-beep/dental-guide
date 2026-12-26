@@ -7,14 +7,14 @@ const topicIds = Object.keys(topics);
 const panels = {steps: ['Route','治疗流程'], fit:['UsersRound','适用情况'], risk:['ShieldCheck','风险与注意'], care:['HeartPulse','日常护理']};
 const routes = {guide:['BookOpen','修复讲解'],compare:['ArrowLeftRight','方案对比'],faq:['MessageCircleQuestionMark','常见问题']};
 const has = (o,k) => Object.prototype.hasOwnProperty.call(o,k);
-let page, id, tab, topic, group, slide, expanded, searchTerm = '', drawing = null;
+let page, id, tab, topic, flow, group, slide, expanded, searchTerm = '', drawing = null;
 const icon = (key, cls='') => '<svg class="icon '+cls+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icons[key]+'</svg>';
 const image = (key,alt='',className='') => '<img class="'+className+'" src="assets/'+key+'.webp" alt="'+alt+'" draggable="false">';
 const btn = (act,title,symbol,cls='',extra='') => '<button type="button" class="square '+cls+'" data-act="'+act+'" aria-label="'+title+'" title="'+title+'" '+extra+'>'+icon(symbol)+'</button>';
 const closeBtn=()=>btn('close','关闭','X','close-btn');
 const number = n => String(n).padStart(2,'0');
 const pathFor = (view, key, section) => '#'+view+'/'+key+(section&&section!=='steps'?'/'+section:'');
-const urlFor = () => publicURL + pathFor(page,id, page==='guide'?tab:null);
+const urlFor = () => publicURL + pathFor(page,page==='guide'?flow.key:id, page==='guide'?tab:null);
 const questionRows = (items, open=false) => items.map(([q,a],i)=>`
   <details ${open&&i===0?'open':''}>
     <summary><span>${q}</span>${icon('Plus','open-icon')}${icon('Minus','close-icon')}</summary>
@@ -63,22 +63,95 @@ function diagram(active=-1,canvas=false) {
   </div>`;
 }
 
+const stepPath = (key,n) => '#guide/'+key+'/steps'+(n?'/'+n:'');
+const range = part => '第 '+number(part.start+1)+' – '+number(part.end)+' 步';
+const flowSets = {gap:['implant','bridge','adhesive','partial'],tooth:['filling','inlay','crown'],front:['composite','veneer','crown'],arch:['full','overdenture','archFixed']};
+function flowLinks(key){
+  return `<div class="flow-links"><strong>查看详细步骤</strong>${flowSets[key].map(k=>`<a href="${stepPath(k)}">${flows[k].name}<small>${flows[k].steps.length} 步</small>${icon('ChevronRight')}</a>`).join('')}</div>`;
+}
+function catalog(){
+  showModal('catalog-dialog',`<div class="dialog-head"><h2 id="modal-title">全部治疗流程</h2>${closeBtn()}</div>
+    <section>${Object.keys(flowSets).map(k=>`<h3>${comparisons[k].name}</h3>${flowLinks(k)}`).join('')}</section>`);
+}
+function stepDetail(step,slideView=false){
+  return `<div class="step-detail">
+    <p><strong>这一步做什么</strong>${step.action}</p>
+    <p><strong>为什么要做</strong>${step.why}</p>
+    <p><strong>你需要留意</strong>${step.tip}</p>
+    <div class="ask">${icon('MessageCircleMore')}<div><strong>可以问医生</strong>${step.ask}</div></div>
+    ${slideView?'':`<div class="citations"><span>本环节参考</span>${step.refs.map(k=>`<a target="_blank" rel="noopener noreferrer" href="${sources[k][1]}" title="${sources[k][0]}" aria-label="${sources[k][0]}">[${flow.refs.indexOf(k)+1}]</a>`).join('')}</div>`}
+  </div>`;
+}
+function stepRow(step,index){
+  return `<details class="step-row" id="step-${index+1}" ${index===0?'open':''}>
+    <summary><b>${number(index+1)}</b><span>${step.title}</span>${step.tag?`<small class="${step.tag==='按需'?'condition':''}">${step.tag}</small>`:''}${icon('Plus','open-icon')}${icon('Minus','close-icon')}</summary>
+    <div class="row-body">${stepDetail(step)}
+      <div class="row-actions"><button data-act="step" data-index="${index}">${icon('Play')}从这步讲解</button>
+        <button data-act="share-step" data-index="${index}">${icon('QrCode')}分享这一步</button>
+      </div>
+    </div></details>`;
+}
+function stepList(){
+  return `<div class="step-guide">
+    <div class="flow-head"><h2>${flow.name} <span>共 ${flow.steps.length} 步</span></h2>
+      <button class="catalog-link" data-act="catalog">${icon('LayoutGrid')}全部流程</button></div>
+    <p class="flow-note">${flow.note} <span>多步可在同一次就诊完成，标有「按需」的环节视情况安排。</span></p>
+    <ol class="stages ${flow.phases.length===5?'long':''}">${flow.phases.map((p,i)=>`
+      <li><button data-act="phase" data-index="${p.start}" aria-label="跳到${p.title}，${range(p)}">
+        <span class="stage-art">${image(p.art)}</span>
+        <span class="stage-heading"><b>${number(i+1)}</b>${p.title}</span>
+        <span class="stage-desc">${range(p)} ${icon('ChevronRight')}</span>
+      </button>${i+1<flow.phases.length?`<span class="connector" aria-hidden="true">${icon('ChevronRight')}</span>`:''}</li>`).join('')}</ol>
+    <div class="list-tools">
+      <label class="jump">${icon('Route')}<select id="step-picker" aria-label="跳到指定步骤"><option value="">跳到指定步骤</option>${stepOptions()}</select></label>
+      <button data-act="toggle-steps">${icon('Plus')}展开全部</button>
+    </div>
+    ${flow.phases.map(part=>`<section class="phase">
+      <h3>${part.title}<small>${range(part)}</small></h3>
+      ${flow.steps.slice(part.start,part.end).map((s,i)=>stepRow(s,part.start+i)).join('')}
+    </section>`).join('')}
+    <div class="list-tools end-tools"><button data-act="refs">${icon('BookOpen')}本流程参考资料</button>
+      <button data-act="to-index">回到目录 ${icon('ChevronRight')}</button></div>
+  </div>`;
+}
+function stepOptions(selected){
+  return flow.phases.map(p=>`<optgroup label="${p.title}">${flow.steps.slice(p.start,p.end).map((step,i)=>{
+    const n=p.start+i+1;
+    return `<option value="${n}" ${selected===n?'selected':''}>${number(n)}　${step.title}${step.tag?' · '+step.tag:''}</option>`;
+  }).join('')}</optgroup>`).join('');
+}
+function updateToggle(){
+  const toggle=$('[data-act="toggle-steps"]',main);
+  if(!toggle)return;
+  const all=!$('.step-row:not([open])',main);
+  toggle.innerHTML=all?icon('Minus')+'收起全部':icon('Plus')+'展开全部';
+}
+function jumpTo(n){
+  const row=$('#step-'+n,main);
+  if(!row)return;
+  row.open=true;
+  $('summary',row).focus({preventScroll:true});
+  row.scrollIntoView({block:'start'});
+}
 function tabBody(){
-  if(tab==='steps'){
-    return `<ol class="stages">${topic.steps.map(([img,title,desc],i)=>`
-      <li><button data-act="step" data-index="${i}" aria-label="第${i+1}步，${title}，查看讲解">
-        <span class="stage-art">${image(img)}</span>
-        <span class="stage-heading"><b>${number(i+1)}</b>${title}</span>
-        <span class="stage-desc">${desc}</span>
-      </button>${i<3?`<span class="connector" aria-hidden="true">${icon('ChevronRight')}</span>`:''}</li>
-    `).join('')}</ol>`;
-  }
+  if(tab==='steps')return stepList();
   return `<div class="points ${tab}">${topic[tab].map(([title,body],i)=>`
     <section><h3>${icon(tab==='risk'?'Info':'CircleCheck')}${title}</h3><p>${body}</p></section>
   `).join('')}</div>`;
 }
 
 function renderGuide(){
+  if(!flow.primary){
+    main.innerHTML=`<section class="extra-hero">
+      <a href="#guide/${id}">${icon('ChevronLeft')}返回${topic.name}图解</a>
+      <h1>${flow.name}</h1>
+      <div class="hero-cta">
+        <button class="btn primary" data-act="step" data-index="0">${icon('Play','play')}分步讲解</button>
+        <a class="btn translucent" href="${pathFor('compare',id)}">${icon('ArrowLeftRight')}对比方案</a>
+      </div></section>
+      <section class="surface treatment" aria-label="治疗说明"><div class="tab-body">${stepList()}</div></section>`;
+    return;
+  }
   main.innerHTML=`
     <article class="hero" aria-label="${topic.name}图解">
       <div class="hero-copy">
@@ -86,7 +159,7 @@ function renderGuide(){
         <h1>${topic.name}</h1>
         <p>${topic.intro}</p>
         <div class="hero-cta">
-          <button class="btn primary" data-act="step" data-index="0">${icon('Play','play')}分步讲解</button>
+          <button class="btn primary" data-act="step" data-index="0">${icon('Play','play')}分步讲解<small aria-hidden="true">${flow.steps.length}</small></button>
           <a class="btn translucent" href="${pathFor('compare',id)}">${icon('ArrowLeftRight')}对比方案</a>
         </div>
       </div>
@@ -115,7 +188,9 @@ function compareTable(){
   const data=comparisons[group];
   return `<div class="compare-scroll" tabindex="0" role="region" aria-label="方案对照表">
     <table><thead><tr><th scope="col">对比项目</th>
-      ${data.options.map(([k,title],i)=>`<th scope="col">${k?`<a href="#guide/${k}"><span class="table-art">${topicIcon(k)}</span>${title}${icon('ChevronRight')}</a>`:`<span class="table-art symbol">${icon(['ClipboardCheck','Layers3','Smile'][i])}</span>${title}`}</th>`).join('')}
+      ${data.options.map(([k,title],i)=>`<th scope="col"><a href="${stepPath(k)}">
+        ${flows[k].primary?`<span class="table-art">${topicIcon(k)}</span>`:`<span class="table-art symbol">${icon(['ClipboardCheck','Layers3','Smile'][i])}</span>`}
+        ${title}${icon('ChevronRight')}</a></th>`).join('')}
     </tr></thead><tbody>${data.rows.map((r,i)=>`
       <tr><th scope="row">${r}</th>${data.options.map(opt=>`<td data-plan="${opt[1]}">${opt[i+2]}</td>`).join('')}</tr>`).join('')}</tbody></table>
   </div>`;
@@ -125,8 +200,9 @@ function renderCompare(){
   const data=comparisons[group];
   main.innerHTML=`<section class="surface dedicated">
     <div class="section-line"><h1>方案对比</h1><a href="#guide/${id}">返回${topic.name}图解${icon('ChevronRight')}</a></div>
-    <div class="filters">${Object.entries(comparisons).map(([k,v])=>`<a href="#compare/${k===group?id:v.options.find(o=>o[0])[0]}" ${k===group?'aria-current="true"':''}>${v.name}</a>`).join('')}</div>
+    <div class="filters">${Object.entries(comparisons).map(([k,v])=>`<a href="#compare/${k===group?id:v.options.find(o=>has(topics,o[0]))[0]}" ${k===group?'aria-current="true"':''}>${v.name}</a>`).join('')}</div>
     <div class="compare-intro"><h2>${data.title}</h2><p>${data.intro}</p></div>
+    ${flowLinks(group)}
     <div class="swipe-tip">${icon('ArrowLeftRight')}左右滑动查看所有方案</div>
     ${compareTable()}
     <div class="callout">${icon('Lightbulb')}<span>${data.note}</span></div>
@@ -163,13 +239,15 @@ function render(){
   if(location.hash==='#main'&&page)return;
   if(modal.open) hideModal();
   const parts=location.hash.slice(1).split('/');
-  const old=page, oldId=id, wasTab=!!$('.subnav a:focus');
+  const old=page, oldFlow=flow, wasTab=!!$('.subnav a:focus');
   page=has(routes,parts[0])?parts[0]:'guide';
-  id=has(topics,parts[1])?parts[1]:'implant';
-  tab=has(panels,parts[2])?parts[2]:'steps';
+  flow=flows[has(flows,parts[1])?parts[1]:'implant'];
+  id=flow.base;
+  if(page!=='guide')flow=flows[id];
+  tab=flow.primary&&has(panels,parts[2])?parts[2]:'steps';
   topic=topics[id]; group=topic.group;
-  document.title=(page==='compare'?comparisons[group].name:topic.name)+' · '+routes[page][1]+' | 齿说';
-  const onlyTab=old==='guide'&&page===old&&id===oldId;
+  document.title=(page==='compare'?comparisons[group].name:page==='guide'?flow.name:topic.name)+' · '+routes[page][1]+' | 齿说';
+  const onlyTab=old==='guide'&&page===old&&flow===oldFlow&&flow.primary;
   if(onlyTab){
     $$('.subnav a').forEach(a=>a.hash===pathFor('guide',id,tab)?a.setAttribute('aria-current','true'):a.removeAttribute('aria-current'));
     $('.tab-body').innerHTML=tabBody();
@@ -181,8 +259,20 @@ function render(){
     if(page==='faq')renderFAQ();
     window.scrollTo(0,0);
   }
-  if(!old&&page==='guide'&&tab!=='steps')requestAnimationFrame(()=>$('.treatment')?.scrollIntoView({block:'nearest'}));
-  $('#live').textContent=(page==='guide'?topic.name+panels[tab][1]:document.title);
+  if(page==='guide'&&parts[2]==='steps'){
+    const n=Number(parts[3]);
+    requestAnimationFrame(()=>{
+      const row=Number.isInteger(n)&&$('#step-'+n,main);
+      if(row){
+        const label=document.createElement('div');
+        label.className='shared-context';
+        label.textContent=flow.name+' · '+flow.steps[n-1].phase+'　'+n+' / '+flow.steps.length;
+        $('.row-body',row).prepend(label);
+        jumpTo(n);
+      }else $('.treatment')?.scrollIntoView({block:'start'});
+    });
+  }else if(!old&&page==='guide'&&tab!=='steps')requestAnimationFrame(()=>$('.treatment')?.scrollIntoView({block:'nearest'}));
+  $('#live').textContent=(page==='guide'?flow.name+panels[tab][1]:document.title);
 }
 
 function showModal(kind,body){
@@ -279,9 +369,10 @@ function zoomView(i){
 function showSlide(n, large=expanded){
   expanded=large;
   const overview=large&&page!=='guide';
-  const start=large?0:1, end=overview?0:large?7:4;
+  const withGuide=large&&flow.primary;
+  const start=overview||withGuide?0:1, count=flow.steps.length, end=overview?0:count+(withGuide?3:0);
   slide=Math.min(Math.max(n,start),end);
-  const heading=overview?routes[page][1]:topic.name+(large?' · 演示模式':' · 治疗流程');
+  const heading=overview?routes[page][1]:flow.name+(large?' · 演示模式':' · 治疗流程');
   let content;
   if(overview){
     content=page==='compare'?`<div class="presentation-overview"><h3>${comparisons[group].title}</h3>${compareTable()}<p>${comparisons[group].note}</p></div>`
@@ -292,15 +383,15 @@ function showSlide(n, large=expanded){
       <section><span class="eyebrow"><i></i>${topic.category}</span><h3>${topic.name}</h3>
         <p>${topic.intro}</p><div class="part-explainer" aria-live="polite">${icon('MousePointerClick')}<span>点选图上的标注，一起了解每个部分。</span></div>
       </section></div>`;
-  }else if(slide<=4){
-    const [img,title,,detail,question]=topic.steps[slide-1];
-    content=`<div class="slide">
-      <div class="slide-art">${image(img,title+'示意','slide-image')}</div>
-      <section><span class="eyebrow">第 ${number(slide)} 步</span><h3>${title}</h3>
-        <p>${detail}</p><div class="ask">${icon('MessageCircleMore')}<div><strong>可以问医生</strong>${question}</div></div>
+  }else if(slide<=count){
+    const step=flow.steps[slide-1];
+    content=`<div class="slide teaching">
+      <div class="slide-art">${image(step.art,'','slide-image')}<span>${step.phase} · 阶段示意</span></div>
+      <section><span class="eyebrow">第 ${number(slide)} / ${count} 步${step.tag?'　·　'+step.tag:''}</span>
+        <h3>${step.title}</h3>${stepDetail(step,true)}
       </section></div>`;
   }else{
-    const key=['fit','risk','care'][slide-5];
+    const key=['fit','risk','care'][slide-count-1];
     content=`<div class="slide guidance"><div class="slide-art">${image(id,topic.alt,'slide-image')}</div><section>
       <h3>${panels[key][1]}</h3>${topic[key].map(([title,text])=>`<div class="advice"><h4>${icon('CircleCheck')}${title}</h4><p>${text}</p></div>`).join('')}
     </section></div>`;
@@ -314,11 +405,18 @@ function showSlide(n, large=expanded){
     <div class="slide-main" aria-live="polite">${content}</div>
     ${!overview?`<div class="slide-footer">
       <button class="btn secondary compact" data-act="prev" ${slide===start?'disabled':''}>${icon('ChevronLeft')}上一步</button>
-      <div class="dots">${Array.from({length:end-start+1},(_,i)=>`<button data-act="goto" data-index="${i+start}" aria-label="第 ${i+1} 页" ${i+start===slide?'aria-current="step"':''}></button>`).join('')}<span>${slide-start+1} / ${end-start+1}</span></div>
-      <button class="btn primary compact" data-act="next">${slide===end?'完成':'下一步'}${icon(slide===end?'Check':'ChevronRight')}</button>
+      <label class="slide-jump">
+        <span>${slide===0?'图解':slide>count?panels[['fit','risk','care'][slide-count-1]][1]:number(slide)+' / '+count} ${icon('ChevronRight')}</span>
+        <select aria-label="跳转讲解内容" data-act="jump-slide">
+          ${withGuide?`<option value="0" ${slide===0?'selected':''}>结构图解</option>`:''}
+          ${stepOptions(slide)}
+          ${withGuide?['fit','risk','care'].map((key,i)=>`<option value="${count+i+1}" ${slide===count+i+1?'selected':''}>${panels[key][1]}</option>`).join(''):''}
+        </select>
+      </label>
+      <button class="btn primary compact" data-act="next" data-end="${end}">${slide===end?'完成':'下一步'}${icon(slide===end?'Check':'ChevronRight')}</button>
     </div>`:''}`);
   if(savedFocus){
-    const focusTarget=$('[data-act="'+savedFocus+'"]:not(:disabled)[aria-current]',modal)||$('[data-act="'+savedFocus+'"]:not(:disabled)',modal)||$('[data-act="next"]',modal);
+    const focusTarget=$('[data-act="'+savedFocus+'"]:not(:disabled)',modal)||$('[data-act="next"]',modal);
     focusTarget?.focus({preventScroll:true});
   }
 }
@@ -340,27 +438,29 @@ function drawQR(canvas,url,unit=7){
 }
 function shareTitle(){
   if(page==='compare')return comparisons[group].name+' · 方案对比';
+  if(page==='guide'&&tab==='steps')return flow.name+' · 治疗流程';
   return topic.name+' · '+(page==='faq'?'常见问题':tab==='steps'?'修复讲解':panels[tab][1]);
 }
-function share(){
-  const link=urlFor();
+function share(n){
+  const link=n?publicURL+stepPath(flow.key,n):urlFor();
   showModal('share-dialog',`
     <div class="dialog-head"><h2 id="modal-title">分享给患者</h2>${closeBtn()}</div>
     <section class="share-body">
-      <h3>${shareTitle()}</h3><p>用手机扫码，带走这份讲解</p>
+      <h3>${n?flow.name+' · 第 '+n+' 步<br>'+flow.steps[n-1].title:shareTitle()}</h3><p>用手机扫码，带走这份讲解</p>
       <canvas aria-label="当前主题二维码"></canvas>
       <input readonly value="${link}" aria-label="分享链接">
       <div class="share-buttons">
-        <button class="btn secondary" data-act="print">${icon('Printer')}打印讲解单</button>
+        <button class="btn secondary" data-act="print" data-index="${n||0}">${icon('Printer')}${n?'打印这一步':'打印讲解单'}</button>
         <button class="btn primary" data-act="copy">${icon('Link2')}复制链接</button>
       </div>
+      ${!n&&page==='guide'?`<button class="print-link" data-act="print-full">${icon('Printer')}打印全部步骤（${flow.steps.length} 步）</button>`:''}
       <span class="hint" role="status">仅分享公开内容，不含圈画或搜索词</span>
     </section>`);
   drawQR($('canvas',modal),link,9);
 }
 async function copyURL(b){
   let ok=false;
-  try{await navigator.clipboard.writeText(urlFor());ok=true}catch{
+  try{await navigator.clipboard.writeText($('input',modal).value);ok=true}catch{
     const input=$('input',modal);input?.select();
     try{ok=document.execCommand('copy')}catch{}
   }
@@ -368,27 +468,53 @@ async function copyURL(b){
   if(ok){b.innerHTML=icon('Check')+'已复制';$('.hint',modal).textContent='链接已复制，可以粘贴分享。'}
   else $('.hint',modal).textContent='已选中链接，请手动复制。';
 }
-function printGuide(){
+function printGuide(n=0,full=false){
   const part=$('#print');
+  const link=n||full?publicURL+stepPath(flow.key,n):urlFor();
+  const outline=flow.phases.map(p=>`<p><b>${p.title}</b>　${range(p)}　${flow.steps[p.start].title} → ${flow.steps[p.end-1].title}</p>`).join('');
+  const highlights=flow.primary?['fit','risk','care'].map(key=>`<h2>${panels[key][1]}</h2>${topic[key].map(([t,d])=>`<p><b>${t}</b>　${d}</p>`).join('')}`).join(''):'';
+  const detail=(step,i)=>`<section class="paper-step">
+    <h3>${number(i+1)}　${step.title} ${step.tag?'〔'+step.tag+'〕':''}</h3>
+    <p>${step.action}</p><p><b>目的　</b>${step.why}</p><p><b>请留意　</b>${step.tip}</p>
+    <p><b>可以问医生　</b>${step.ask}</p></section>`;
   const blocks=page==='compare'? `<h2>${comparisons[group].title}</h2>${compareTable()}<p>${comparisons[group].note}</p>`
-  :page==='faq'?topic.faq.map(([q,a])=>`<h3>${q}</h3><p>${a}</p>`).join('')
-  :`<div class="paper-topic">${image(id,topic.alt)}<div><p>${topic.intro}</p><h2>治疗流程</h2>${topic.steps.map(([,t,d],i)=>`<p><b>${i+1}. ${t}</b>　${d}</p>`).join('')}</div></div>
-   ${['fit','risk','care'].map(key=>`<h2>${panels[key][1]}</h2>${topic[key].map(([t,d])=>`<p><b>${t}</b>　${d}</p>`).join('')}`).join('')}`;
-  part.innerHTML=`<header><canvas></canvas>齿说　|　口腔修复科<h1>${shareTitle()}</h1></header>${blocks}
-    <p class="notice">扫码查看图解。以上为通用沟通资料，实际治疗和护理安排以医生面诊意见为准。</p>`;
-  drawQR($('canvas',part),urlFor());
+    :page==='faq'?topic.faq.map(([q,a])=>`<h3>${q}</h3><p>${a}</p>`).join('')
+    :`<p>${flow.note} 步骤数不代表就诊次数，标有「按需」的环节视情况安排。</p>`+
+      (n?`<h2>${flow.steps[n-1].phase}</h2>`+detail(flow.steps[n-1],n-1)
+        :full?flow.phases.map(p=>`<h2>${p.title}　${range(p)}</h2>`+flow.steps.slice(p.start,p.end).map((s,i)=>detail(s,p.start+i)).join('')).join('')
+        :`<div class="paper-topic">${flow.primary?image(id,topic.alt):''}<div><h2>流程概览</h2>${outline}</div></div>`+highlights);
+  part.innerHTML=`<header><canvas></canvas>齿说　|　口腔修复科<h1>${n||full?flow.name+' · '+(n?'第 '+n+' 步':'详细步骤'):shareTitle()}</h1></header>${blocks}
+    <p class="notice">扫码可查看讲解和参考资料。本页用于医患沟通，实际治疗和护理安排以医生面诊意见为准。</p>`;
+  drawQR($('canvas',part),link);
   Promise.all($$('img',part).map(im=>im.decode().catch(()=>{}))).then(()=>window.print());
 }
 function references(){
-  const keys=page==='compare'?comparisons[group].refs:page==='faq'&&searchTerm?Object.keys(sources):topic.refs;
+  const keys=page==='compare'?comparisons[group].refs:page==='faq'&&searchTerm?Object.keys(sources):flow.refs;
+  const pages={implant:'34–40',bridge:'27–30',adhesive:'30–33',partial:'23–27',full:'54–62',overdenture:'37–38、54–62',archFixed:'37–38、54–62',crown:'9–10、13–17',inlay:'9、11–12、15–17',veneer:'9–11、15–17',filling:'7–8、15–17',composite:'7–10、15–17'};
   showModal('ref-dialog',`
     <div class="dialog-head"><h2 id="modal-title">资料来源</h2>${closeBtn()}</div>
-    <section><p>本页根据下列公开患者教育资料整理。图像为人工智能生成的教学示意，省略了部分结构，比例与实际情况可能不同。</p>
-    ${keys.map(k=>`<a href="${sources[k][1]}" target="_blank" rel="noopener noreferrer">${sources[k][0]}${icon('ArrowUpRight')}</a>`).join('')}
-    <p>本工具不提供个体诊断，不替代面诊、知情同意或医嘱。治疗流程是常见示例，步骤数不代表就诊次数。</p></section>`);
+    <section><p>本页参考公开诊疗指南、专业规范和患者教育资料整理。流程中的问题和提示为便于沟通而编写。图像为人工智能生成的教学示意，省略了部分结构，比例与实际情况可能不同。</p>
+    ${keys.map((k,i)=>`<a href="${sources[k][1]}" target="_blank" rel="noopener noreferrer"><span>[${i+1}]　${sources[k][0]}${k==='national'&&page==='guide'?' · 可参阅第 '+pages[flow.key]+' 页':''}</span>${icon('ArrowUpRight')}</a>`).join('')}
+    <p>图文未经独立临床审校，不能替代面诊、知情同意或医嘱。治疗流程是常见示例，步骤数不代表就诊次数。</p></section>`);
 }
 
+main.addEventListener('toggle',e=>{
+  if(e.target.classList.contains('step-row'))updateToggle();
+},true);
+document.addEventListener('change',e=>{
+  if(e.target.id==='step-picker'&&e.target.value){
+    jumpTo(+e.target.value);
+    e.target.value='';
+  }
+  if(e.target.dataset.act==='jump-slide')showSlide(+e.target.value);
+});
 document.addEventListener('click', e=>{
+  const catalogLink=e.target.closest('.catalog-dialog a');
+  if(catalogLink){
+    hideModal();
+    if(catalogLink.hash===location.hash)$('.treatment')?.scrollIntoView();
+    return;
+  }
   const b=e.target.closest('[data-act]');
   if(!b) return;
   const i=Number(b.dataset.index);
@@ -396,13 +522,22 @@ document.addEventListener('click', e=>{
     case 'back-to-show':drawing=null;showSlide(0,true);break;
     case 'share':share();break;
     case 'copy':copyURL(b);break;
-    case 'print':printGuide();break;
+    case 'print':printGuide(i||0);break;
+    case 'print-full':printGuide(0,true);break;
+    case 'share-step':share(i+1);break;
+    case 'catalog':catalog();break;
+    case 'phase':jumpTo(i+1);break;
+    case 'to-index':$('.step-guide').scrollIntoView();$('.catalog-link').focus({preventScroll:true});break;
+    case 'toggle-steps':{
+      const open=!!$('.step-row:not([open])',main);
+      $$('.step-row',main).forEach(row=>row.open=open);
+      updateToggle(); break;
+    }
     case 'present':present();break;
     case 'expand':present(slide);break;
     case 'step':showSlide(i+1,false);break;
-    case 'goto':showSlide(i);break;
     case 'prev':showSlide(slide-1);break;
-    case 'next':slide===(expanded?7:4)?hideModal():showSlide(slide+1);break;
+    case 'next':slide===Number(b.dataset.end)?hideModal():showSlide(slide+1);break;
     case 'part':modal.open?selectPart(i):zoomView(i);break;
     case 'labels':toggledLabels(b);break;
     case 'zoom':zoomView(-1);break;
@@ -432,7 +567,7 @@ document.addEventListener('fullscreenchange',()=>{
   if(!document.fullscreenElement && modal.open && modal.dataset.fullscreen==='yes')hideModal();
 });
 document.addEventListener('keydown',e=>{
-  if(!modal.open||!modal.classList.contains('slides')||page!=='guide'||e.metaKey||e.altKey||e.ctrlKey)return;
+  if(e.target.tagName==='SELECT'||!modal.open||!modal.classList.contains('slides')||page!=='guide'||e.metaKey||e.altKey||e.ctrlKey)return;
   if(['ArrowLeft','ArrowRight'].includes(e.key)){
     e.preventDefault();showSlide(slide+(e.key==='ArrowRight'?1:-1));
   }
