@@ -1,12 +1,16 @@
 # 齿说 · 口腔修复科
 
-[打开网页](https://1748982597ylx-beep.github.io/dental-guide/)　·　[缺牙方案对比](https://1748982597ylx-beep.github.io/dental-guide/#compare/implant)　·　[常见问题](https://1748982597ylx-beep.github.io/dental-guide/#faq/implant)
+[打开网页](https://1748982597ylx-beep.github.io/dental-guide/)　·　[后牙初诊互动演示](https://1748982597ylx-beep.github.io/dental-guide/consult/)　·　[缺牙方案对比](https://1748982597ylx-beep.github.io/dental-guide/#compare/implant)　·　[常见问题](https://1748982597ylx-beep.github.io/dental-guide/#faq/implant)
 
 这是一份用于诊间讲解的中文口腔修复科图解，可在电脑、平板或手机上使用。12 条流程共 265 步，每一步都有可旋转的三维动画、分段提示、静态图和文字说明。
 
 [全瓷冠如何备牙](https://1748982597ylx-beep.github.io/dental-guide/#guide/crown/motion/10)　·　[种植体怎样旋入](https://1748982597ylx-beep.github.io/dental-guide/#guide/implant/motion/11)　·　[义齿边缘如何取形](https://1748982597ylx-beep.github.io/dental-guide/#guide/full/motion/5)　·　[瓷贴面怎样试色](https://1748982597ylx-beep.github.io/dental-guide/#guide/veneer/motion/17)　·　[前牙树脂怎样补角](https://1748982597ylx-beep.github.io/dental-guide/#guide/composite/motion/10)
 
 ## 在诊间使用
+
+初诊讨论后牙修复时，可以打开[后牙初诊演示](https://1748982597ylx-beep.github.io/dental-guide/consult/)。任选直接补牙、嵌体、高嵌体或全瓷冠，拖动滑杆查看原来的缺口、修整后留下的部分和修复后的外形。点「并排比较」可任意选两种方案，转动其中一边会带动另一边。点「圈画」可以临时标记。蓝绿色用于标出修补范围，点「看牙色」切换到外观示意。演示使用同一个示例模型，不判断个人适应证，不提供磨牙量测量结果。
+
+演示页使用项目内的 Three.js。浏览器不支持 WebGL 时，自动改用预先渲染的画面，仍可以切换方案、对比和圈画。四种形态和简化的操作只用于方案沟通，参考资料在「说明与依据」中。页面不会保存患者信息。
 
 1. 选择种植牙、固定桥、活动义齿、全口义齿、全瓷冠、嵌体或瓷贴面。点击结构标注打开说明，放大后可用手指或鼠标临时圈画，关掉图窗即清除。
 2. 在「治疗流程」中点击阶段图片跳到相应环节。每一步可展开查看具体操作、目的、配合提示、可向医生提出的问题及参考资料。选择「全部流程」还可切换到对比表中的其他修复方式。

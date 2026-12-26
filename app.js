@@ -170,9 +170,19 @@ function tabBody(){
   `).join('')}</div>`;
 }
 
+// The same damaged posterior tooth can be explored before opening a procedure.
+function consultLink(plan=''){
+  if(!['','crown','inlay','filling'].includes(plan))return '';
+  const link='consult/index.html'+(plan?'#'+plan:'');
+  return `<a class="consult-link" href="${link}">
+    ${icon('Layers3')}<strong>后牙初诊演示</strong>
+    <span>在同一颗牙上试不同方案，看看自己的牙能保留多少。</span>
+    <b>进入演示 ${icon('ChevronRight')}</b>
+  </a>`;
+}
 function renderGuide(){
   if(!flow.primary){
-    main.innerHTML=`<section class="extra-hero">
+    main.innerHTML=`${consultLink(flow.key)}<section class="extra-hero">
       <a href="#guide/${id}">${icon('ChevronLeft')}返回${topic.name}图解</a>
       <h1>${flow.name}</h1>
       <div class="hero-cta">
@@ -182,7 +192,7 @@ function renderGuide(){
       <section class="surface treatment" aria-label="治疗说明"><div class="tab-body">${stepList()}</div></section>`;
     return;
   }
-  main.innerHTML=`
+  main.innerHTML=`${consultLink(flow.key)}
     <article class="hero" aria-label="${topic.name}图解">
       <div class="hero-copy">
         <span class="eyebrow"><i></i>${topic.category}</span>
@@ -232,6 +242,7 @@ function renderCompare(){
     <div class="section-line"><h1>方案对比</h1><a href="#guide/${id}">返回${topic.name}图解${icon('ChevronRight')}</a></div>
     <div class="filters">${Object.entries(comparisons).map(([k,v])=>`<a href="#compare/${k===group?id:v.options.find(o=>has(topics,o[0]))[0]}" ${k===group?'aria-current="true"':''}>${v.name}</a>`).join('')}</div>
     <div class="compare-intro"><h2>${data.title}</h2><p>${data.intro}</p></div>
+    ${group==='tooth'?consultLink():''}
     ${flowLinks(group)}
     <div class="swipe-tip">${icon('ArrowLeftRight')}左右滑动查看所有方案</div>
     ${compareTable()}
