@@ -21,7 +21,7 @@ const bounded=(x,a,b)=>Math.max(a,Math.min(b,x));
 const press=(el,val)=>el.setAttribute('aria-pressed',String(val));
 const mobile=()=>matchMedia('(max-width:960px)').matches;
 const supported=n=>Number.isFinite(n);
-const defaults=()=>({id:16,alt:0,mode:'glass',tab:'notes',face:'free',rot:null,zoom:1,pan:[0,0],alpha:49,labels:true,axis:2,depth:50});
+const defaults=()=>({id:16,alt:0,mode:'glass',tab:'notes',face:'free',rot:null,zoom:1,pan:[0,0],alpha:49,labels:true,group:0,axis:2,depth:50});
 let S=defaults(), model=null, loadId=0, drag=false, spinning=false, raf=0, finish=0, thumbKey='', currentLink='';
 const base=()=>keyOf(S.id), key=()=>base()+100*S.alt;
 const info=()=>S.alt?{...notes[base()],...notes[base()].alt}:notes[base()];
@@ -105,6 +105,16 @@ function controls(){
   $('slice').hidden=!cut;
   $('legend').hidden=cut||S.mode==='glass';
   $('legend').innerHTML=S.mode==='pulp'?'<span style="--chip:#ff8276">髓腔空间</span>':'<span style="--chip:#fffaf1">牙冠</span><span style="--chip:#d1b894">牙根</span>';
+  const menu=$('structures');
+  const choices=S.mode==='outer'&&model?.land?.length?(front()?['唇面','舌面细节']:['牙尖','嵴与窝沟']):
+    S.mode==='pulp'&&model?.horns?.length?['根管','髓角']:[];
+  menu.hidden=!choices.length;
+  if(menu.dataset.names!==choices.join()) {
+    menu.dataset.names=choices.join();
+    menu.innerHTML=choices.map((label,i)=>'<button data-group="'+i+'">'+label+'</button>').join('');
+  }
+  const active=S.group||(S.mode==='pulp'&&!front()&&S.rot[7]>.77)?1:((S.mode==='pulp'||S.face===(front()?'front':'top'))?0:-1);
+  setPressed(Array.from(menu.children),'group',S.labels?active:-1);
   setPressed(modesEl,'mode',S.mode);
   setPressed(axesEl,'axis',S.axis);
   setPressed(faceBtns,'face',S.face);
@@ -119,14 +129,20 @@ function controls(){
   faceBtns.forEach((btn,i)=>btn.querySelector('span').textContent=faceNames()[i]);
 }
 function view(face){
-  S.face=face;S.rot=D.preset(S.id,face);S.zoom=1;S.pan=[0,0];
+  S.face=face;S.rot=D.preset(S.id,face);S.zoom=1;S.pan=[0,0];S.group=0;
+}
+function groupView(i){
+  stopSpin();
+  if(S.mode==='outer')view(front()?(i?'back':'front'):'top');
+  else view(i?(front()?'front':'top'):'free');
+  S.group=i;S.labels=true;update();
 }
 function section(axis,mid=false){
   S.mode='cut';S.axis=axis;
   const [a,c,,r,b]=model.size;
   const k=base();
-  const z0=k===16||k===17?2.8:k===14?2.31:k===46||k===47?1.60:k===11||k===12?.45:0;
-  const x0=k%10>5?(k<20?2.52:2.62):0;
+  const z0=({11:.55,12:.45,14:1.94,15:1.52,16:2.12,17:1.9,46:1.41,47:1.33})[k]||0;
+  const x0=({13:.18,16:1.83,17:1.57,43:.17,44:.165,45:.125,46:1.98,47:1.67})[k]||0;
   S.depth=(axis===1?100*(c*.87+r*(mid?.47:.027))/(c*.87+r*.942):50-100*(axis===0?x0/a:z0/b)/.924);
   view(['near','top','front'][axis]);
 }
@@ -138,6 +154,7 @@ function changeMode(mode){
     section(k===47&&S.alt?1:(k%10<6&&k%10>2)||((k===41||k===42)&&S.alt)?0:2,S.alt===1);
   }else{
     if(S.mode==='cut')view('free');
+    if(S.mode!==mode)S.group=0;
     S.mode=mode;
   }
   update();
@@ -146,6 +163,7 @@ function path(){
   let hash='#'+S.id+'/'+S.mode+'/'+(S.face||'free');
   const params=new URLSearchParams();
   if(S.alt)params.set('v','1');
+  if(S.group)params.set('detail','1');
   if(S.mode==='cut'){params.set('axis',S.axis);params.set('at',+S.depth.toFixed(2));}
   if(S.mode==='glass'&&S.alpha!==49)params.set('a',S.alpha);
   if(!S.labels)params.set('labels','0');
@@ -166,6 +184,7 @@ function restore(){
   S.alt=+(params.get('v')==='1'&&!!notes[base()].variants);
   if(Object.hasOwn(modes,mode))S.mode=mode;
   view(faces.includes(face)?face:'free');
+  S.group=+(params.get('detail')==='1'&&(S.mode==='outer'||S.mode==='pulp'));
   const number=(name,dflt,min,max)=>params.has(name)&&supported(+params.get(name))?bounded(+params.get(name),min,max):dflt;
   S.labels=params.get('labels')!=='0';
   S.alpha=Math.round(number('a',49,4,96));
@@ -188,11 +207,13 @@ function annotations(cam,width,height){
   const scale=width/cam.w, narrow=matchMedia('(max-width:680px)').matches;
   const occl=cam.rot[7]>.77;
   const shell=S.mode==='outer';
-  const tags=shell?((occl||(front()&&cam.rot[8]<-.45))?model.top:model.labs):model.inside;
+  const special=shell?model.land:model.horns;
+  const focused=special?.length&&(S.group||(!shell&&occl&&!front()));
+  const tags=focused?special:shell?((occl||(front()&&cam.rot[8]<-.45))?model.top:model.labs):model.inside;
   const points=tags.map(([name,pt])=>{
     const [x,y,z]=D.project(pt,cam);
-    const check=shell?name.endsWith('根')||occl||name==='唇面':name.endsWith('管')||name.endsWith('髓角');
-    const blocked=check&&D.occluded(cam,x,y,z,shell,shell?(occl?1.1:3.88):1.08);
+    const check=focused||(shell?name.endsWith('根')||occl||name==='唇面':name.endsWith('管')||name.endsWith('髓角'));
+    const blocked=check&&D.occluded(cam,x,y,z,shell,focused?.76:shell?(occl?1.1:3.88):1.08);
     return {name,x:x*scale,y:y*scale,blocked};
   }).filter(p=>!p.blocked&&p.y>=9&&p.y<=height-9&&p.x>=18&&p.x<=width-18);
   const mid=width/2;
@@ -231,9 +252,19 @@ function draw(moving=false){
   const w=Math.round(width*ratio), h=Math.round(height*ratio);
   const small=width<560;
   const basic=(S.mode==='pulp'?.84:.89);
-  const labelFit=small?.62:width<810?.76:basic;
+  const labelFit=!S.labels?basic:small?.578:width<810?.725:basic;
   const autoFit=basic-(basic-labelFit)*bounded((S.rot[7]-.65)/.35,0,1);
   const cam=D.camera(model,S.rot,w,h,S.mode,autoFit*S.zoom,cutSpec(),S.alpha/100,S.pan);
+  if(S.mode==='pulp'&&S.rot[7]>.89&&!front()){
+    const v=model.pulp.verts;
+    let spanX=0,spanY=0;
+    for(let i=0;i<v.length;i+=3){
+      spanX=Math.max(spanX,Math.abs(v[i]));
+      spanY=Math.max(spanY,Math.abs(v[i+2]));
+    }
+    const k=Math.min(w*(small?.473:width<810?.584:.677)/(2*spanX),h*.705/(2*spanY))*S.zoom;
+    cam.k+=(k-cam.k)*bounded((S.rot[7]-.89)/.11,0,1);
+  }
   D.render($('model'),model,cam);
   annotations(cam,width,height);
 }
@@ -258,7 +289,7 @@ function request(k){
   if(window.teeth[k])return Promise.resolve();
   if(!pending[k])pending[k]=new Promise((resolve,reject)=>{
     const el=document.createElement('script');
-    el.src='models/'+k+'.js';el.async=true;
+    el.src='models/'+k+'.js?rev=2';el.async=true;
     el.onload=()=>window.teeth[k]?resolve():reject(Error('模型不完整'));
     el.onerror=()=>reject(Error('模型加载失败'));
     document.head.append(el);
@@ -392,10 +423,10 @@ function references(){
     '<h3>图册与教材</h3><p>以新羊羊《画牙图册 2028》的五面观和二倍框架为依据，结合《口腔解剖生理学》第 8 版第二章第六节、第九节，独立构建牙体与髓腔网格。</p>'+
     '<p class="small">'+nameText()+' · 图册第 '+box+'、'+draw+' 页。教材印刷页第 '+s+'、'+p+' 页。</p>'+
     '<h3>三维模型怎样读</h3><p>以图册 14 种右侧恒牙为原型，左侧为镜像，未收录第三磨牙和乳牙。珊瑚红表示髓腔的空间轮廓。透视会叠加不同深度的结构，剖切只显示当前切面实际经过的髓腔。切换观察面可检查重叠的根管。</p>'+
-    '<p style="margin-top:8px">模型按图册比例进行教学简化，牙尖、窝沟及根管走向为示例，根尖处封闭处理，未重建细小分支、根尖孔及独立的釉质层。网格不来自患者影像，不能用于个体测量、诊断或治疗规划，尚未经独立专业审校。</p>'+
+    '<p style="margin-top:8px">牙冠、牙颈和牙根按图册六项框架尺寸校准。各牙位的切缘、牙尖、嵴和窝沟参照五面图塑形，髓腔结合纵剖及横剖图拟合。二维图中未给出的深度、曲率和根管路径为教学推定。根尖封闭，未重建细小分支、根尖孔及独立的釉质层。模型未经独立专业审校，不能用于个体测量、诊断或治疗规划。</p>'+
     '<h3>同牙型的外部模型</h3><p>'+link('https://sketchfab.com/DundeeDental/collections/dundee-tooth-morphology-574c456663334fe89c78503a975dc946','邓迪大学牙科学院 · Dundee Tooth Morphology')+'</p><p class="small">当前牙型的公开原作可在 Sketchfab 打开，侧别与根管类型可能不同。本站没有转载其模型文件。</p>'+guideLinks()+
     '<h3>根管形态变异</h3><ul><li>'+link('https://pubmed.ncbi.nlm.nih.gov/30833097/','不同牙位的根管解剖研究综述')+'</li><li>'+link('https://pubmed.ncbi.nlm.nih.gov/24255962/','Liu 等 · 下颌切牙的根管形态')+'</li><li>'+link('https://pubmed.ncbi.nlm.nih.gov/15564874/','Fan 等 · 下颌第二磨牙 C 形根管的横断面变化')+'</li></ul>'+
-    '<h3>操作</h3><p>拖动旋转，滚轮或双指缩放。按住 Shift 拖动或双指同向滑动可平移，双击复位。键盘聚焦模型后可用方向键、加减键与数字 0。点击右上角标注可隐藏或显示引线。</p>');
+    '<h3>操作</h3><p>选择“牙体外形”，用下方按钮在“牙尖”和“嵴与窝沟”之间切换。前牙可看“舌面细节”。选择“单看髓腔”，有多个髓角的模型可以单独标出髓角。拖动旋转，滚轮或双指缩放。按住 Shift 拖动或双指同向滑动可平移，双击复位。键盘可用方向键、加减键与数字 0。右上角的“标注”控制引线显示。</p>');
 }
 function share(){
   currentLink='https://1748982597ylx-beep.github.io/dental-guide/atlas/'+path();
@@ -483,6 +514,7 @@ document.addEventListener('click',e=>{
   if(d.tab){S.tab=d.tab;detail();return;}
   if(d.variant!=null&&S.alt!==+d.variant){S.alt=+d.variant;load('variant');return;}
   if(d.mode){changeMode(d.mode);return;}
+  if(d.group!=null&&model){groupView(+d.group);return;}
   if(d.face&&model){
     stopSpin();
     if(S.mode==='cut')S.mode='outer';
@@ -492,7 +524,7 @@ document.addEventListener('click',e=>{
   if(d.go&&model){
     stopSpin();
     if(d.go==='cross')section(1,true);
-    else{S.mode='outer';view(d.go);}
+    else{S.mode='outer';view(d.go);S.labels=true;S.group=+(d.go==='back'||(d.go==='top'&&![46].includes(base())));}
     update();if(mobile())$('viewer').scrollIntoView({block:'nearest'});return;
   }
   if(d.paper){sheetMode=d.paper;makeSheet();return;}

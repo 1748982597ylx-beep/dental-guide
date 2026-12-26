@@ -8,12 +8,12 @@
   <meta name="referrer" content="no-referrer">
   <title>牙体解剖图谱 · 新羊羊</title>
   <link rel="icon" href="mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="atlas.css">
+  <link rel="stylesheet" href="atlas.css?rev=2">
   <script defer src="../vendor/icons.js"></script>
   <script defer src="../vendor/qrcode.js"></script>
-  <script defer src="renderer.js"></script>
-  <script defer src="guide.js"></script>
-  <script defer src="app.js"></script>
+  <script defer src="renderer.js?rev=2"></script>
+  <script defer src="guide.js?rev=2"></script>
+  <script defer src="app.js?rev=2"></script>
 </head>
 <body>
 <header>
@@ -60,6 +60,7 @@
           <div class="slide"><span id="start"></span><input type="range" id="depth" aria-label="剖切位置" min="0" max="100" step=".25" value="50"><span id="end"></span></div>
         </div>
         <div id="legend"></div>
+        <div id="structures" role="group" aria-label="结构分组" hidden></div>
         <div class="hint"><i data-icon="orbit"></i><span>拖动旋转</span><b></b><span class="mouse">滚轮缩放</span><span class="touch">双指缩放</span></div>
       </div>
     </div>

@@ -59,7 +59,7 @@ window.Tooth3D = (() => {
       normals[a]/=len;normals[a+1]/=len;normals[a+2]/=len;
       shade[i]=bytes[n*6+i]/255;
       const x=verts[a]/(dim[2]*.5), z=verts[a+2]/(dim[5]*.5);
-      const neck=(dim[1]>8.9?1.98:.76)*Math.min(1,x*x/(x*x+z*z+.0001))*(x>0?1:.78);
+      const neck=(dim[1]>8.9?2.19:.805)*Math.min(1,x*x/(x*x+z*z+.0001))*(x>0?1:.755);
       enamel[i]=smooth((verts[a+1]-neck+.27)/.62);
     }
     return {verts,indices,normals,shade,enamel,n};
@@ -71,6 +71,7 @@ window.Tooth3D = (() => {
     if(!raw)return null;
     const base=raw.shell?null:get(key-100);
     const data={...raw,shell:base?base.shell:decode(raw.shell,raw.size),pulp:decode(raw.pulp,raw.size),
+       land:base?base.land:raw.land,
        labs:base?base.labs:raw.labs,top:base?base.top:raw.top};
     cache.set(key,data);
     return data;
@@ -100,7 +101,7 @@ window.Tooth3D = (() => {
       const a=n[j],b=n[j+1],c=n[j+2];
       const X=r[0]*a+r[1]*b+r[2]*c,Y=r[3]*a+r[4]*b+r[5]*c,Z=r[6]*a+r[7]*b+r[8]*c;
       const ao=Math.max(0,shade[i]-.365);
-      const key=Math.max(0,.35+.65*(-.54*X+.69*Y+.48*Z));
+      const key=Math.max(0,.395+.605*(-.557*X+.659*Y+.496*Z));
       const fill=Math.max(0,.71*X-.44*Y+.23*Z);
       const rim=Math.max(0,.76*X+.62*Y-.17*Z);
       const sheen=1-Math.min(1,Math.abs(Z)), edge=sheen*sheen;
@@ -118,11 +119,15 @@ window.Tooth3D = (() => {
         A=118+127*edge+65*spec+37*glint-ao*56;
       } else {
         const e=enamel[i];
-        const diffuse=(.514+.505*key+.1*rim+.084*fill)*(1-.59*ao);
-        const hi=(spec*35+glint*18)*(.58+.42*e);
-        R=(246+8*e)*diffuse+hi+14*rim-15*ao;
-        G=(215+35*e)*diffuse+hi+19*rim+4*edge;
-        B=(175+64*e)*diffuse+hi+26*rim+16*edge+7*(1-key);
+        // Soft ivory body, cool transmitted rim and warmer reflected light
+        // in concavities. The occlusion field is sampled on the actual mesh.
+        const diffuse=(.485+.514*key+.123*rim+.129*fill)*(1-.694*ao);
+        const stripe=Math.max(0,1-11.8*Math.abs(X+.35*Z)-2.3*Math.abs(Y-.284));
+        const hi=(spec*49+glint*29+stripe*25)*(.38+.62*e)*(1-ao);
+        const valley=Math.max(0,ao-.083)*e;
+        R=(246+9*e)*diffuse+hi+15*rim+3*edge+23*valley;
+        G=(212+38*e)*diffuse+hi+19*rim+8*edge-12*valley;
+        B=(169+69*e)*diffuse+hi+28*rim+23*edge+9*(1-key)-39*valley;
       }
       work[t+4]=R;work[t+5]=G;work[t+6]=B;work[t+7]=A;
     }
