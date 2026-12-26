@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<meta name="referrer" content="no-referrer">
+<title>这颗后牙，怎么补？ · 齿说</title>
+<link rel="stylesheet" href="consult.css">
+</head>
+<body>
+<header><div class="wrap bar">
+  <div class="brand"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <defs><linearGradient id="sea" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#22cec1"/><stop offset="1" stop-color="#008c88"/></linearGradient></defs>
+  <path d="M24 6.9C16.3 3.5 9.1 2.8 5.1 9.4 1.8 14.7 4.8 22 6.9 27.7c2.1 5.8 2.8 16 8.6 16 5.2 0 4-11.5 8.6-11.5s3.3 11.5 8.4 11.5c5.9 0 6.6-10.1 8.7-16 1.6-4.7 3.2-9.1 2.5-13.6C40 14 36.9 10.7 36.9 7c0-.6.1-1.3.3-2C33.3 3.9 28.4 5.2 24 6.9Z" fill="url(#sea)"/>
+  <path d="M15.2 17.2c3.2 6 13.7 7.4 18-1.4" fill="none" stroke="white" stroke-width="3.3" stroke-linecap="round"/>
+  <path d="M41.6 1.3c.9 3.6 1.7 4.4 5.2 5.3.6.2.6.8 0 1-3.5.9-4.3 1.7-5.2 5.3-.2.5-.8.5-1 0-.9-3.6-1.7-4.4-5.2-5.3-.6-.2-.6-.8 0-1 3.5-.9 4.3-1.7 5.2-5.3.2-.6.8-.6 1 0Z" fill="#0bb0a8"/>
+</svg>齿说<span>初诊方案演示</span></div>
+  <div class="tools">
+    <button id="reset" class="plain"><i data-svg="reset"></i>重新开始</button>
+    <button id="pair" class="primary" aria-pressed="false"><i data-svg="compare"></i><span>并排比较</span></button>
+  </div>
+</div></header>
+<main class="wrap">
+ <section class="workspace" id="workspace">
+  <section class="viewer" aria-label="修复方案互动演示">
+    <div class="toolbar">
+      <div class="tools" id="pose">
+        <button class="pale" id="top" aria-pressed="false"><i data-svg="top"></i><span>从上看</span></button>
+        <button class="pale" id="one" aria-pressed="false"><i data-svg="tooth"></i><span>看牙根</span></button>
+        <button class="circle" id="home" title="恢复视角" aria-label="恢复视角"><i data-svg="home"></i></button>
+      </div>
+      <div class="tools" id="edit" hidden>
+        <button id="undo" class="pale"><i data-svg="undo"></i>撤销</button>
+        <button id="clean" class="pale">清空标记</button>
+      </div>
+      <div id="still" hidden>静态演示</div>
+      <div class="tools">
+        <button class="pale" id="colour" hidden aria-pressed="false"><i data-svg="color"></i><span>看牙色</span></button>
+        <button class="pale" id="pen" aria-pressed="false"><i data-svg="pen"></i><span>圈画</span></button>
+      </div>
+    </div>
+    <div id="screens">
+      <div class="unit" id="first">
+        <div class="selectrow" hidden><label><select id="left" aria-label="左边的方案"></select><i data-svg="down"></i></label><span id="leftNote"></span></div>
+        <div class="surface">
+          <canvas id="mainView" width="960" height="648" role="img" tabindex="0" aria-label="后牙缺损示意，拖动旋转或用方向键转动"></canvas>
+          <canvas class="ink" aria-hidden="true"></canvas>
+          <span class="pointer" aria-hidden="true"></span>
+          <button class="pin" id="spot">这里缺了一块<i data-svg="plus"></i></button>
+          <div class="zooms tools">
+           <button class="circle" id="up" aria-label="放大" title="放大"><i data-svg="plus"></i></button>
+           <button class="circle" id="less" aria-label="缩小" title="缩小"><i data-svg="less"></i></button>
+          </div>
+        </div>
+      </div>
+      <div class="unit" id="second" hidden>
+        <div class="selectrow"><label><select id="right" aria-label="右边的方案"></select><i data-svg="down"></i></label><span id="rightNote"></span></div>
+        <div class="surface">
+         <canvas id="otherView" role="img" tabindex="0" aria-label="第二种方案的牙齿模型，拖动同步旋转"></canvas>
+         <canvas class="ink" aria-hidden="true"></canvas>
+        </div>
+      </div>
+    </div>
+    <div id="gesture"><i data-svg="move"></i><span id="hint">拖动牙齿转一转，点缺口可以放大。</span><span id="key" hidden>蓝绿色是修补的部分</span></div>
+    <div id="scrubber" hidden>
+      <div class="track"><div id="trackfill"></div><input id="level" type="range" min="0" max="100" step="1" value="0" aria-label="拖动查看修复前后"></div>
+      <div class="moments" role="group" aria-label="选择要看的画面">
+        <button data-level="0">原来的牙</button>
+        <button data-level="31">修整后</button>
+        <button data-level="63">怎么补</button>
+        <button data-level="100">修好后</button>
+      </div>
+    </div>
+  </section>
+  <div id="single">
+    <div id="heading"><h1>这颗后牙，<em>怎么补？</em></h1>
+    <p id="intro">这颗牙中间缺了一块。周围的牙还够不够结实，会影响怎么修。</p></div>
+    <div id="picker">
+     <div class="sub">点一种方案，在这颗牙上试一试</div>
+     <div class="plans" id="plans" role="group" aria-label="选择修补方式"></div>
+    </div>
+    <section id="dialogue">
+      <div id="questions" role="group" aria-label="您想了解什么"></div>
+      <p id="answer" aria-live="polite"></p>
+    </section>
+  </div>
+  <div id="both" hidden><i data-svg="compare"></i><p id="takeaway" aria-live="polite"></p></div>
+ </section>
+ <noscript>请使用可运行 JavaScript 的浏览器打开互动演示。</noscript>
+ <footer>
+  <span>示意模型仅供讨论，适合哪种方案要结合检查结果。</span>
+  <a class="toSite" href="../index.html#compare/crown">更多方案资料<i data-svg="go"></i></a>
+  <button class="plain" id="refs">说明与依据<i data-svg="info"></i></button>
+ </footer>
+</main>
+<dialog id="help" aria-labelledby="help-title">
+ <div class="bar"><h2 id="help-title">关于这次演示</h2><button id="close" class="circle" aria-label="关闭说明"><i data-svg="close"></i></button></div>
+ <p>我们用同一颗后牙解释修复范围。四种方案未必都适合您的牙。医生还要看缺损的深度、剩余的牙够不够结实、有没有裂纹，以及牙神经、牙根和咬合情况。</p>
+ <p>蓝绿色帮助区分修补的地方。牙色视图只示意恢复后的外形。模型省略了部分清理、垫底和重建步骤，不能用来测量实际磨牙量、预测效果或代替检查。磨去的牙体不能再长回来。</p>
+ <p>在屏幕上拖动牙齿可以旋转模型。点“圈画”标出想讨论的位置。切换画面、调整视角或重新开始会清除标记。这里不会上传或保存患者资料。</p>
+ <h3>参考资料</h3>
+ <a target="_blank" rel="noreferrer" href="https://www.bristol.ac.uk/dental/treatment/patient-information/inlays-and-onlays/">布里斯托大学牙学院 · 嵌体与高嵌体</a>
+ <a target="_blank" rel="noreferrer" href="https://www.bristol.ac.uk/dental/treatment/patient-information/dental-crowns/">布里斯托大学牙学院 · 牙冠与其他选择</a>
+ <a target="_blank" rel="noreferrer" href="https://www.leedsth.nhs.uk/patients/resources/crowns/">利兹教学医院 · 哪些情况可以考虑牙冠</a>
+ <a target="_blank" rel="noreferrer" href="https://my.clevelandclinic.org/health/treatments/17002-dental-fillings">克利夫兰诊所 · 直接与间接修复</a>
+ <a target="_blank" rel="noreferrer" href="https://my.clevelandclinic.org/health/body/24798-tooth-enamel">克利夫兰诊所 · 牙釉质</a>
+</dialog>
+<script src="../three.min.js"></script><script src="theatre.js"></script><script src="molar.js"></script><script src="model.js"></script>
+<script src="consult.js"></script>
+</body></html>
