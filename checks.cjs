@@ -4,8 +4,9 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const qr = require('./vendor/qrcode.js');
 const read = p => fs.readFileSync(p, 'utf8');
-const {topics, comparisons, sources, flows, icons} = vm.runInNewContext(
-  read('vendor/icons.js') + '\n' + read('topics.js') + '\n' + read('steps.js') + '\n;({topics,comparisons,sources,flows,icons})'
+const {topics, comparisons, sources, flows, icons, procedureArt} = vm.runInNewContext(
+  ['vendor/icons.js','topics.js','steps.js','procedure-art.js'].map(read).join('\n')+
+  '\n;({topics,comparisons,sources,flows,icons,procedureArt})'
 );
 const home = read('app.js').match(/const publicURL = '([^']+)'/)[1];
 const art = new Set();
@@ -27,6 +28,25 @@ for(const [id,t] of Object.entries(topics)) {
   }
 }
 const unique = new Set();
+const views={full:new Set(),preview:new Set(),portrait:new Set()};
+function checkArt(key,step){
+  assert(Number.isInteger(step.scene));
+  const {photo,svg,thumb,portrait,caption,alt}=procedureArt(key,step);
+  const context=key+' '+step.title;
+  assert(caption && alt,context);
+  if(photo)assert.equal(fs.readFileSync(photo).toString('ascii',8,12),'WEBP');
+  for(const [name,source,frame] of [['full',svg,'640 326'],['preview',thumb,'300 260'],['portrait',portrait?.(),'336 662']]){
+    if(!photo){
+      assert(source.includes('viewBox="0 0 '+frame+'"')&&source.endsWith('</svg>'),context);
+      assert(!/NaN|undefined|Infinity|<script|href=/.test(source),context);
+      if(name!=='preview')assert((source.match(/<text /g)||[]).length>=2,context);
+    }
+    // Text changes alone must never count as distinct illustrations.
+    const drawing=photo||source.replace(/<text[^>]*>[^<]*<\/text>/g,'');
+    assert(!views[name].has(drawing),context+' duplicate '+name);
+    views[name].add(drawing);
+  }
+}
 let total=0;
 for(const [key,f] of Object.entries(flows)){
   assert(f.base in topics && f.name && f.note && f.phases.length>=4);
@@ -36,10 +56,10 @@ for(const [key,f] of Object.entries(flows)){
   for(const phase of f.phases){
     assert.equal(phase.start,cursor);
     assert(phase.end>phase.start);
-    art.add(phase.art);
+    assert(phase.cover>=phase.start&&phase.cover<phase.end,phase.title);
     for(const s of f.steps.slice(phase.start,phase.end)){
       assert.equal(s.phase,phase.title);
-      assert.equal(s.art,phase.art);
+      checkArt(key,s);
       assert(s.title && !titles.has(s.title),s.title);
       titles.add(s.title);
       for(const field of ['action','why','tip','ask']) assert(s[field]?.length>5,key+' '+s.title+' '+field);
@@ -58,6 +78,10 @@ for(const [key,f] of Object.entries(flows)){
   console.log(f.name+' '+cursor+' 步');
 }
 console.log(Object.keys(flows).length+' flows, '+total+' step entries, '+unique.size+' unique step descriptions.');
+for(const [name,set] of Object.entries(views)){
+  assert.equal(set.size,total);
+  console.log(name+' diagrams: '+set.size);
+}
 for(const k of art){
   const data=fs.readFileSync('assets/'+k+'.webp');
   assert.equal(data.toString('ascii',8,12),'WEBP');
@@ -71,4 +95,4 @@ for(const c of Object.values(comparisons)){
 }
 for(const [,k] of read('app.js').matchAll(/icon\('([A-Z]\w*)'/g))assert(k in icons,k);
 new vm.Script(read('app.js'));
-console.log(Object.keys(topics).length+' topics, '+art.size+' illustrations, '+Object.keys(comparisons).length+' comparisons, '+Object.keys(sources).length+' sources. Checks passed.');
+console.log(Object.keys(topics).length+' topics, '+art.size+' topic images, '+Object.keys(comparisons).length+' comparisons, '+Object.keys(sources).length+' sources. Checks passed.');

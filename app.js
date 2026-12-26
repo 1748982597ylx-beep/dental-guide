@@ -82,10 +82,38 @@ function stepDetail(step,slideView=false){
     ${slideView?'':`<div class="citations"><span>本环节参考</span>${step.refs.map(k=>`<a target="_blank" rel="noopener noreferrer" href="${sources[k][1]}" title="${sources[k][0]}" aria-label="${sources[k][0]}">[${flow.refs.indexOf(k)+1}]</a>`).join('')}</div>`}
   </div>`;
 }
+// Keep each SVG self-contained, including its gradients. A shared clinical
+// action can be illustrated with different anatomy in different flows.
+const illustrated = new WeakMap();
+const vectorURL = svg=>'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+function stepArt(step){
+  if(!illustrated.has(step)){
+    const art=procedureArt(flow.key,step);
+    const photo=art.photo && (typeof staticImages==='undefined'?art.photo:staticImages[art.photo]);
+    illustrated.set(step,{
+      alt:art.alt,caption:art.caption,full:photo||vectorURL(art.svg),
+      thumb:photo||vectorURL(art.thumb),portrait:art.portrait
+    });
+  }
+  return illustrated.get(step);
+}
+function stepFigure(step,i,mode='normal'){
+  const art=stepArt(step);
+  const img=`<img src="${art.full}" alt="${art.alt}" draggable="false">`;
+  const portrait=mode==='zoom'&&art.portrait?`<source media="(max-width:580px) and (orientation:portrait)" srcset="${vectorURL(art.portrait())}">`:'';
+  const picture=`<picture>${portrait}${img}</picture>`;
+  return `<figure class="procedure-figure">
+    ${mode==='normal'?`<button data-act="illustrate" data-index="${i}" aria-label="放大第 ${i+1} 步图解">
+      ${picture}<span>${icon('ZoomIn')}放大图解</span>
+    </button>`:picture}
+    <figcaption>${art.caption}</figcaption>
+  </figure>`;
+}
 function stepRow(step,index){
   return `<details class="step-row" id="step-${index+1}" ${index===0?'open':''}>
-    <summary><b>${number(index+1)}</b><span>${step.title}</span>${step.tag?`<small class="${step.tag==='按需'?'condition':''}">${step.tag}</small>`:''}${icon('Plus','open-icon')}${icon('Minus','close-icon')}</summary>
-    <div class="row-body">${stepDetail(step)}
+    <summary><b>${number(index+1)}</b><img class="step-mini" src="${stepArt(step).thumb}" alt=""><span>${step.title}</span>${step.tag?`<small class="${step.tag==='按需'?'condition':''}">${step.tag}</small>`:''}${icon('Plus','open-icon')}${icon('Minus','close-icon')}</summary>
+    <div class="row-body">
+      <div class="illustrated-step">${stepFigure(step,index)}${stepDetail(step)}</div>
       <div class="row-actions"><button data-act="step" data-index="${index}">${icon('Play')}从这步讲解</button>
         <button data-act="share-step" data-index="${index}">${icon('QrCode')}分享这一步</button>
       </div>
@@ -98,12 +126,13 @@ function stepList(){
     <p class="flow-note">${flow.note} <span>多步可在同一次就诊完成，标有「按需」的环节视情况安排。</span></p>
     <ol class="stages ${flow.phases.length===5?'long':''}">${flow.phases.map((p,i)=>`
       <li><button data-act="phase" data-index="${p.start}" aria-label="跳到${p.title}，${range(p)}">
-        <span class="stage-art">${image(p.art)}</span>
+        <span class="stage-art"><img alt="" src="${stepArt(flow.steps[p.cover]).thumb}"></span>
         <span class="stage-heading"><b>${number(i+1)}</b>${p.title}</span>
         <span class="stage-desc">${range(p)} ${icon('ChevronRight')}</span>
       </button>${i+1<flow.phases.length?`<span class="connector" aria-hidden="true">${icon('ChevronRight')}</span>`:''}</li>`).join('')}</ol>
     <div class="list-tools">
       <label class="jump">${icon('Route')}<select id="step-picker" aria-label="跳到指定步骤"><option value="">跳到指定步骤</option>${stepOptions()}</select></label>
+      <button data-act="illustrate" data-index="0">${icon('Layers3')}逐步看图</button>
       <button data-act="toggle-steps">${icon('Plus')}展开全部</button>
     </div>
     ${flow.phases.map(part=>`<section class="phase">
@@ -266,7 +295,7 @@ function render(){
       if(row){
         const label=document.createElement('div');
         label.className='shared-context';
-        label.textContent=flow.name+' · '+flow.steps[n-1].phase+'　'+n+' / '+flow.steps.length;
+        label.textContent=flow.name+' · '+flow.steps[n-1].phase+'　'+n+' / '+flow.steps.length;
         $('.row-body',row).prepend(label);
         jumpTo(n);
       }else $('.treatment')?.scrollIntoView({block:'start'});
@@ -366,13 +395,13 @@ function zoomView(i){
   };
 }
 
-function showSlide(n, large=expanded){
+function showSlide(n, large=expanded, pictures=modal.open&&modal.classList.contains('pictures')){
   expanded=large;
   const overview=large&&page!=='guide';
-  const withGuide=large&&flow.primary;
+  const withGuide=large&&flow.primary&&!pictures;
   const start=overview||withGuide?0:1, count=flow.steps.length, end=overview?0:count+(withGuide?3:0);
   slide=Math.min(Math.max(n,start),end);
-  const heading=overview?routes[page][1]:flow.name+(large?' · 演示模式':' · 治疗流程');
+  const heading=overview?routes[page][1]:flow.name+(pictures?'<span> · 逐步看图</span>':large?'<span> · 演示模式</span>':'<span> · 治疗流程</span>');
   let content;
   if(overview){
     content=page==='compare'?`<div class="presentation-overview"><h3>${comparisons[group].title}</h3>${compareTable()}<p>${comparisons[group].note}</p></div>`
@@ -385,9 +414,14 @@ function showSlide(n, large=expanded){
       </section></div>`;
   }else if(slide<=count){
     const step=flow.steps[slide-1];
-    content=`<div class="slide teaching">
-      <div class="slide-art">${image(step.art,'','slide-image')}<span>${step.phase} · 阶段示意</span></div>
-      <section><span class="eyebrow">第 ${number(slide)} / ${count} 步${step.tag?'　·　'+step.tag:''}</span>
+    const label=`第 ${number(slide)} / ${count} 步 · ${step.phase}${step.tag?' · '+step.tag:''}`;
+    content=pictures?`<div class="art-focus">
+        <h3>${step.title}${step.tag&&!step.title.includes(step.tag)?`<small>${step.tag}</small>`:''}</h3>
+        ${stepFigure(step,slide-1,'zoom')}
+        <button class="btn secondary compact" data-act="show-copy">${icon('BookOpenText')}看这步讲解</button>
+      </div>`:`<div class="slide teaching">
+      <div class="slide-art">${stepFigure(step,slide-1)}</div>
+      <section><span class="eyebrow">${label}</span>
         <h3>${step.title}</h3>${stepDetail(step,true)}
       </section></div>`;
   }else{
@@ -397,7 +431,7 @@ function showSlide(n, large=expanded){
     </section></div>`;
   }
   const savedFocus=modal.open&&document.activeElement?.dataset.act;
-  showModal('slides'+(large?' presenting':''),`
+  showModal('slides'+(large?' presenting':'')+(pictures?' pictures':''),`
     <div class="dialog-head">
       <h2 id="modal-title">${heading}</h2>
       <div class="tools">${large?'<button data-act="close" class="btn secondary compact">'+icon('Minimize')+'退出演示</button>':btn('expand','进入演示模式','Maximize')+closeBtn()}</div>
@@ -475,6 +509,7 @@ function printGuide(n=0,full=false){
   const highlights=flow.primary?['fit','risk','care'].map(key=>`<h2>${panels[key][1]}</h2>${topic[key].map(([t,d])=>`<p><b>${t}</b>　${d}</p>`).join('')}`).join(''):'';
   const detail=(step,i)=>`<section class="paper-step">
     <h3>${number(i+1)}　${step.title} ${step.tag?'〔'+step.tag+'〕':''}</h3>
+    ${stepFigure(step,i,'print')}
     <p>${step.action}</p><p><b>目的　</b>${step.why}</p><p><b>请留意　</b>${step.tip}</p>
     <p><b>可以问医生　</b>${step.ask}</p></section>`;
   const blocks=page==='compare'? `<h2>${comparisons[group].title}</h2>${compareTable()}<p>${comparisons[group].note}</p>`
@@ -493,7 +528,7 @@ function references(){
   const pages={implant:'34–40',bridge:'27–30',adhesive:'30–33',partial:'23–27',full:'54–62',overdenture:'37–38、54–62',archFixed:'37–38、54–62',crown:'9–10、13–17',inlay:'9、11–12、15–17',veneer:'9–11、15–17',filling:'7–8、15–17',composite:'7–10、15–17'};
   showModal('ref-dialog',`
     <div class="dialog-head"><h2 id="modal-title">资料来源</h2>${closeBtn()}</div>
-    <section><p>本页参考公开诊疗指南、专业规范和患者教育资料整理。流程中的问题和提示为便于沟通而编写。图像为人工智能生成的教学示意，省略了部分结构，比例与实际情况可能不同。</p>
+    <section><p>本页参考公开诊疗指南、专业规范和患者教育资料整理。流程中的问题和提示为便于沟通而编写。操作图为分步绘制的矢量示意，结构概览和问诊场景使用人工智能生成的插图。结构、比例、颜色及牙齿或种植体数量仅供示意。</p>
     ${keys.map((k,i)=>`<a href="${sources[k][1]}" target="_blank" rel="noopener noreferrer"><span>[${i+1}]　${sources[k][0]}${k==='national'&&page==='guide'?' · 可参阅第 '+pages[flow.key]+' 页':''}</span>${icon('ArrowUpRight')}</a>`).join('')}
     <p>图文未经独立临床审校，不能替代面诊、知情同意或医嘱。治疗流程是常见示例，步骤数不代表就诊次数。</p></section>`);
 }
@@ -535,6 +570,8 @@ document.addEventListener('click', e=>{
     }
     case 'present':present();break;
     case 'expand':present(slide);break;
+    case 'illustrate':showSlide(i+1,modal.open&&expanded,true);break;
+    case 'show-copy':showSlide(slide,expanded,false);break;
     case 'step':showSlide(i+1,false);break;
     case 'prev':showSlide(slide-1);break;
     case 'next':slide===Number(b.dataset.end)?hideModal():showSlide(slide+1);break;
