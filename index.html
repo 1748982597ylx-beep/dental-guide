@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f5f8fa">
+  <meta name="description" content="和医生一起看图了解口腔修复。点选牙齿结构、分步查看治疗过程、对比常见修复方案和日常护理。">
+  <meta name="referrer" content="no-referrer">
+  <title>齿说 · 口腔修复科</title>
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="vendor/icons.js"></script>
+  <script defer src="vendor/qrcode.js"></script>
+  <script defer src="topics.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">跳到讲解内容</a>
+  <header class="topbar">
+    <div class="wrap header-row">
+      <a href="#guide/implant" class="brand" aria-label="齿说，返回首页"><img src="assets/mark.svg" width="42" height="42" alt="">齿说<span>口腔修复科</span></a>
+      <nav id="nav" aria-label="主要功能"></nav>
+      <div class="tools">
+        <button class="btn secondary" data-act="share" aria-label="分享当前内容"><i data-icon="QrCode"></i><span>分享</span></button>
+        <button class="btn primary" data-act="present"><i data-icon="Maximize"></i><span>演示模式</span></button>
+      </div>
+    </div>
+  </header>
+  <div class="wrap workspace">
+    <aside class="surface library" aria-label="修复项目" id="library"></aside>
+    <main id="main" tabindex="-1"><noscript>请启用浏览器的 JavaScript 以使用交互图解。</noscript></main>
+  </div>
+  <footer class="wrap footer">
+    <span><i data-icon="Info"></i>图文仅用于医患沟通，具体方案请以医生面诊评估为准。</span>
+    <button data-act="refs">资料来源<i data-icon="ArrowUpRight"></i></button>
+  </footer>
+  <dialog id="modal" aria-labelledby="modal-title"></dialog>
+  <div id="live" class="sr" role="status" aria-live="polite"></div>
+  <section id="print" aria-label="打印内容"></section>
+</body>
+</html>
