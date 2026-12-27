@@ -21,6 +21,7 @@ const bounded=(x,a,b)=>Math.max(a,Math.min(b,x));
 const press=(el,val)=>el.setAttribute('aria-pressed',String(val));
 const mobile=()=>matchMedia('(max-width:960px)').matches;
 const supported=n=>Number.isFinite(n);
+const watermark='呼伦贝尔新羊羊';
 const defaults=()=>({id:16,alt:0,mode:'glass',tab:'notes',face:'free',rot:null,zoom:1,pan:[0,0],alpha:49,labels:true,group:0,axis:2,depth:50});
 let S=defaults(), model=null, loadId=0, drag=false, spinning=false, raf=0, finish=0, thumbKey='', currentLink='';
 const base=()=>keyOf(S.id), key=()=>base()+100*S.alt;
@@ -210,7 +211,27 @@ function restore(){
   }
   load('link');
 }
-function annotations(cam,width,height){
+// Draw in viewport coordinates so the signature stays fixed during rotation and zoom.
+function signModel(canvas,width,height){
+  const ctx=canvas.getContext('2d');
+  const size=bounded(Math.round(width/56),12,17);
+  const x=width<560?13:width<810?17:22;
+  const y=height-size-5;
+  ctx.save();
+  ctx.setTransform(canvas.width/width,0,0,canvas.height/height,0,0);
+  ctx.font='500 '+size+'px "PingFang SC","Microsoft YaHei",sans-serif';
+  ctx.letterSpacing='.1em';
+  ctx.textBaseline='middle';
+  ctx.lineJoin='round';
+  ctx.lineWidth=2;
+  ctx.strokeStyle='rgba(12,36,48,.36)';
+  ctx.fillStyle='rgba(204,237,237,.57)';
+  ctx.strokeText(watermark,x,y);
+  ctx.fillText(watermark,x,y);
+  ctx.restore();
+  return y-size/2-15;
+}
+function annotations(cam,width,height,leftLimit){
   const svg=$('leaders');
   if(!S.labels||S.mode==='cut'||drag||spinning){svg.replaceChildren();return;}
   const scale=width/cam.w, narrow=matchMedia('(max-width:680px)').matches;
@@ -236,7 +257,7 @@ function annotations(cam,width,height){
     const seed=narrow?29:48;
     for(let i=0;i<items.length;i++){
       const p=items[i];
-      let yy=bounded(p.y+(i-(items.length-1)/2)*seed,Math.max(last+limit,narrow?18:26),height-19-(items.length-1-i)*limit);
+      let yy=bounded(p.y+(i-(items.length-1)/2)*seed,Math.max(last+limit,narrow?18:26),(side?height-19:leftLimit)-(items.length-1-i)*limit);
       if(side&&narrow)yy=Math.min(yy,height-151-(items.length-1-i)*limit);
       last=yy;
       const pad=narrow?13:Math.max(side?69:26,Math.min(146,width*(width<810?.096:.125)));
@@ -275,7 +296,8 @@ function draw(moving=false){
     cam.k+=(k-cam.k)*bounded((S.rot[7]-.89)/.11,0,1);
   }
   D.render($('model'),model,cam);
-  annotations(cam,width,height);
+  const leftLimit=signModel($('model'),width,height);
+  annotations(cam,width,height,leftLimit);
 }
 function paint(fast=false){
   if(raf)cancelAnimationFrame(raf);
@@ -512,7 +534,7 @@ function makeSheet(){
     return out+'</svg>';
   }
   const dsc=info();
-  $('paper').innerHTML='<div class="headnote"><h2>'+nameText()+' · 二倍框架</h2><span>新羊羊 · 画牙图册 2028</span></div><p>冠宽 '+a*2+'　冠长 '+c*2+'　颈宽 '+n*2+'　根长 '+r*2+'　冠厚 '+b*2+'　颈厚 '+d*2+'　（单位 mm）</p>'+
+  $('paper').innerHTML='<div class="headnote"><h2>'+nameText()+' · 二倍框架</h2><span>'+watermark+' · 画牙图册 2028</span></div><p>冠宽 '+a*2+'　冠长 '+c*2+'　颈宽 '+n*2+'　根长 '+r*2+'　冠厚 '+b*2+'　颈厚 '+d*2+'　（单位 mm）</p>'+
     '<section>'+diagram(true)+'</section><section>'+diagram(false)+'</section>'+
     '<p><strong>观察提示　</strong>'+dsc.cue+'</p><p>'+dsc.pulp+'</p>'+
     '<p class="small">图册第 '+dsc.pages[0]+'、'+dsc.pages[1]+' 页 · 教材第 '+dsc.pages[2]+'、'+dsc.pages[3]+' 页。'+(mirror(S.id)?'左侧按右侧镜像。':'')+'框架用于画牙练习，牙体与髓腔为示意。</p>'+
