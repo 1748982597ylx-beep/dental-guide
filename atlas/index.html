@@ -3,26 +3,36 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#eef3f4">
+  <meta name="theme-color" content="#f5f5f7">
   <meta name="description" content="旋转观察恒牙外形与髓腔，切换五面观、纵剖与横剖，按《画牙图册 2028》的比例练习描绘。">
   <meta name="referrer" content="no-referrer">
   <title>牙体解剖图谱 · 新羊羊</title>
-  <link rel="icon" href="mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="atlas.css?rev=3">
+  <link rel="icon" href="mark.svg?rev=5" type="image/svg+xml">
+  <script>
+    // Resolve the saved appearance before first paint, including in the offline atlas.
+    try {
+      const saved=localStorage.getItem('atlas.appearance');
+      if(saved==='dark'||saved==='light')document.documentElement.dataset.theme=saved;
+    } catch {}
+    document.documentElement.dataset.palette=document.documentElement.dataset.theme||
+      (matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
+  </script>
+  <link rel="stylesheet" href="atlas.css?rev=5">
   <script defer src="../vendor/icons.js"></script>
   <script defer src="../vendor/qrcode.js"></script>
   <script defer src="renderer.js?rev=3"></script>
   <script defer src="guide.js?rev=3"></script>
-  <script defer src="app.js?rev=4"></script>
+  <script defer src="app.js?rev=5"></script>
 </head>
 <body>
 <header>
   <div class="wrap head">
-    <div class="brand"><img src="mark.svg" width="42" height="42" alt=""><h1>牙体解剖图谱</h1><span>新羊羊 · 画牙图册 2028</span></div>
+    <div class="brand"><img src="mark.svg?rev=5" width="38" height="38" alt=""><h1>牙体解剖图谱</h1><span>新羊羊 · 画牙图册 2028</span></div>
     <nav aria-label="学习工具">
-      <button data-action="refs" aria-label="资料来源"><i data-icon="BookOpen"></i><span>资料来源</span></button>
-      <button data-action="practice" class="practice"><i data-icon="PencilLine"></i><span>画牙练习</span></button>
-      <button data-action="share" class="primary" aria-label="分享当前视图"><i data-icon="QrCode"></i><span>分享</span></button>
+      <button data-action="refs" aria-label="资料来源" title="资料来源"><i data-icon="BookOpen"></i><span>资料来源</span></button>
+      <button data-action="practice" aria-label="画牙练习" title="画牙练习"><i data-icon="PencilLine"></i><span>画牙练习</span></button>
+      <button id="appearance" data-action="appearance" aria-label="切换外观"><i data-icon="moon"></i></button>
+      <button data-action="share" class="primary" aria-label="分享当前视图" title="分享当前视图"><i data-icon="share"></i><span>分享</span></button>
     </nav>
   </div>
 </header>
@@ -30,57 +40,59 @@
   <section class="viewer" id="viewer" aria-label="三维牙体观察">
     <div class="stage">
       <div class="control row">
-        <div id="modes" class="modes" role="group" aria-label="显示模式">
+        <div id="modes" class="modes glass" role="group" aria-label="显示模式">
           <button data-mode="outer"><i data-icon="solid"></i>牙体外形</button>
           <button data-mode="glass"><i data-icon="Layers3"></i>髓腔透视</button>
           <button data-mode="pulp"><i data-icon="pulp"></i>单看髓腔</button>
           <button data-mode="cut"><i data-icon="slice"></i>剖切</button>
         </div>
         <div class="row floating">
-          <button id="labels" data-action="labels" title="切换结构标注" aria-label="切换结构标注"><i data-icon="label"></i><span>标注</span></button>
-          <button id="expand" data-action="expand" title="展开视窗" aria-label="展开视窗"><i data-icon="Maximize"></i></button>
+          <button class="glass" id="labels" data-action="labels" title="切换结构标注" aria-label="切换结构标注"><i data-icon="label"></i><span>标注</span></button>
+          <button class="glass" id="expand" data-action="expand" title="展开视窗" aria-label="展开视窗"><i data-icon="Maximize"></i></button>
         </div>
       </div>
       <div id="viewport">
         <canvas id="model" tabindex="0" role="img" aria-label="三维牙齿。拖动或用方向键旋转，用加减键缩放，按 0 复位。"></canvas>
         <svg id="leaders" aria-hidden="true"></svg>
         <div id="loading" role="status">正在载入三维模型…</div>
-        <div class="rail" aria-label="视角工具">
+        <div class="rail glass" role="group" aria-label="视角工具">
           <button data-action="plus" aria-label="放大" title="放大"><i data-icon="Plus"></i></button>
           <button data-action="minus" aria-label="缩小" title="缩小"><i data-icon="Minus"></i></button>
-          <button data-action="reset" aria-label="复位" title="复位"><i data-icon="RefreshCcw"></i></button>
+          <button data-action="reset" aria-label="复位" title="复位"><i data-icon="reset"></i></button>
           <button data-action="spin" id="spin" aria-label="自动旋转" aria-pressed="false" title="自动旋转"><i data-icon="orbit"></i></button>
         </div>
         <div class="axial" id="axial" hidden></div>
       </div>
       <div class="stage-foot">
-        <div id="density" class="slide"><label for="alpha">牙体不透明度</label><input type="range" id="alpha" min="4" max="96" step="1" value="49"><output for="alpha" id="percent">49%</output></div>
+        <div id="density" class="slide glass"><label for="alpha">牙体不透明度</label><input type="range" id="alpha" min="4" max="96" step="1" value="49"><output for="alpha" id="percent">49%</output></div>
         <div id="slice" hidden>
-          <div class="row" id="axes"><button data-axis="2">近远中剖</button><button data-axis="0">颊舌剖</button><button data-axis="1">横剖</button></div>
-          <div class="slide"><span id="start"></span><input type="range" id="depth" aria-label="剖切位置" min="0" max="100" step=".25" value="50"><span id="end"></span></div>
+          <div class="row glass" id="axes"><button data-axis="2">近远中剖</button><button data-axis="0">颊舌剖</button><button data-axis="1">横剖</button></div>
+          <div class="slide glass"><span id="start"></span><input type="range" id="depth" aria-label="剖切位置" min="0" max="100" step=".25" value="50"><span id="end"></span></div>
         </div>
         <div id="legend"></div>
-        <div id="structures" role="group" aria-label="结构分组" hidden></div>
+        <div id="structures" class="glass" role="group" aria-label="结构分组" hidden></div>
         <div class="hint"><i data-icon="orbit"></i><span>拖动旋转</span><b></b><span class="mouse">滚轮缩放</span><span class="touch">双指缩放</span></div>
       </div>
     </div>
-    <div id="views" role="group" aria-label="标准观察面"></div>
+    <div id="views" class="glass" role="group" aria-label="标准观察面"></div>
     <noscript>请启用 JavaScript 查看三维模型。</noscript>
   </section>
-  <aside>
-    <div class="picker" id="picker">
-      <div class="picker-title"><h2>选择牙位</h2><span>FDI 恒牙编号</span></div>
-      <div class="chart"><div class="sides"><span>右侧</span><span>左侧</span></div><div id="teeth" aria-label="选择恒牙"></div></div>
-      <div class="key"><small>上颌</small><small>下颌</small></div>
-    </div>
+  <aside aria-label="牙位与学习资料">
     <section class="identity">
       <div id="headTooth">
-        <button id="fdi" data-action="togglePicker" aria-label="牙位选择" aria-expanded="true">16</button>
+        <button id="fdi" data-action="togglePicker" aria-label="牙位选择" aria-controls="picker" aria-expanded="true">16</button>
         <div class="idText"><h2 id="toothName" aria-live="polite">右上颌第一磨牙</h2><div id="english" lang="en">Maxillary first molar</div></div>
         <div class="steps"><button data-action="prev" title="上一牙位" aria-label="上一牙位"><i data-icon="ChevronLeft"></i></button><button data-action="next" title="下一牙位" aria-label="下一牙位"><i data-icon="ChevronRight"></i></button></div>
       </div>
-      <div id="facts"></div>
-      <div class="variants" id="variants" hidden></div>
+      <div id="facts" aria-label="本例形态"></div>
+      <div class="variants" id="variants" role="group" aria-label="形态变异" hidden></div>
+    </section>
+    <section class="picker" id="picker" aria-label="恒牙牙位">
+      <div class="picker-title"><h2>选择牙位</h2><span>FDI 恒牙编号</span></div>
+      <div class="chart">
+        <div class="sides"><span>右侧</span><span>左侧</span></div>
+        <div id="teeth" role="group" aria-label="选择恒牙"></div>
+      </div>
     </section>
     <section class="notes">
       <div class="tabs" role="group" aria-label="图册内容"><button data-tab="notes">形态要点</button><button data-tab="dims">画牙尺寸</button><button data-tab="refs">图册对照</button></div>

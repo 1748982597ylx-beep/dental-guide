@@ -5,6 +5,11 @@ const D=window.Tooth3D, notes=window.atlasNotes;
 const modes={outer:'牙体外形',glass:'髓腔透视',pulp:'单看髓腔',cut:'剖切'};
 const faces=['free','front','back','near','far','top'];
 const extra={
+  share:'<path d="M12 15V2.5m-4 4 4-4 4 4M7.5 9H6a2.5 2.5 0 0 0-2.5 2.5V19A2.5 2.5 0 0 0 6 21.5h12a2.5 2.5 0 0 0 2.5-2.5v-7.5A2.5 2.5 0 0 0 18 9h-1.5"/>',
+  moon:'<path d="M20.9 13.1A9 9 0 1 1 10.9 3a7.7 7.7 0 0 0 10 10.1Z"/>',
+  sun:'<circle cx="12" cy="12" r="4.5"/><path d="M12 2v2m7.07.93-1.42 1.42M22 12h-2m-.93 7.07-1.42-1.42M12 22v-2m-7.07-.93 1.42-1.42M2 12h2m.93-7.07 1.42 1.42"/>',
+  reset:'<path d="M3.5 5v5h5M4 10a8.4 8.4 0 1 1 .2 5.5"/>',
+  spinStop:'<path d="M8 6v12M16 6v12" stroke-width="3.5"/>',
   solid:'<path d="M12 4C7 1 2 3 3 9c.8 4 2 4 3 10 .8 4 3 4 3.6-.5.8-6 4-6 4.8 0C15 23 17 23 18 19c1-6 2.2-6 3-10 1-6-4-8-9-5Z"/>',
   pulp:'<path d="m7 21 2.1-9L7 4l5 3 5-3-2.1 8 2.1 9-5-8Z" fill="currentColor" fill-opacity=".18"/>',
   slice:'<path d="m4 17 6-12 10 4-6 12Z M3 11h18" /><path d="M6 7 3 11l3 4m12-8 3 4-3 4"/>',
@@ -22,6 +27,26 @@ const press=(el,val)=>el.setAttribute('aria-pressed',String(val));
 const mobile=()=>matchMedia('(max-width:960px)').matches;
 const supported=n=>Number.isFinite(n);
 const watermark='呼伦贝尔新羊羊';
+const systemDark=matchMedia('(prefers-color-scheme: dark)');
+let dark=false;
+function appearance(){
+  const theme=document.documentElement.dataset.theme;
+  dark=theme?theme==='dark':systemDark.matches;
+  document.documentElement.dataset.palette=dark?'dark':'light';
+  document.querySelector('meta[name="theme-color"]').content=dark?'#101113':'#f5f5f7';
+  const toggle=$('appearance');
+  toggle.title=dark?'切换到浅色外观':'切换到深色外观';
+  toggle.setAttribute('aria-label',toggle.title);
+  toggle.innerHTML=icon(dark?'sun':'moon');
+}
+appearance();
+systemDark.addEventListener('change',()=>{appearance();paint();});
+function changeAppearance(){
+  const theme=dark?'light':'dark';
+  document.documentElement.dataset.theme=theme;
+  try{localStorage.setItem('atlas.appearance',theme);}catch{}
+  appearance();paint();
+}
 const defaults=()=>({id:16,alt:0,mode:'glass',tab:'notes',face:'free',rot:null,zoom:1,pan:[0,0],alpha:49,labels:true,group:0,axis:2,depth:50});
 let S=defaults(), model=null, loadId=0, drag=false, spinning=false, raf=0, finish=0, thumbKey='', currentLink='';
 const base=()=>keyOf(S.id), key=()=>base()+100*S.alt;
@@ -32,8 +57,25 @@ const modesEl=$$('[data-mode]'),axesEl=$$('[data-axis]');
 const link=(url,title)=>'<a href="'+url+'" target="_blank" rel="noopener noreferrer">'+title+icon('ArrowUpRight')+'</a>';
 const guideLinks=()=>'<div class="jump">'+dundee[base()].map((path,i)=>link('https://sketchfab.com/3d-models/'+path,i?'髓腔模型':'外形模型')).join('')+'</div>';
 const nameText=()=>S.id+' '+nameOf(S.id);
-const setPressed=(els,field,val)=>els.forEach(el=>press(el,el.dataset[field]===String(val)));
-$('teeth').innerHTML=chart.map((id,i)=>(i%14===7?'<span></span>':'')+'<button data-tooth="'+id+'" aria-label="'+id+' '+nameOf(id)+'" title="'+nameOf(id)+'">'+id+'</button>').join('');
+const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+function setPressed(els,field,val){
+  const prev=els.find(el=>el.getAttribute('aria-pressed')==='true');
+  const next=els.find(el=>el.dataset[field]===String(val));
+  els.forEach(el=>press(el,el===next));
+  // Only move the selection background. The labels and hit targets stay still.
+  if(!prev||!next||prev===next||reducedMotion.matches||
+     !['mode','face','axis','group'].includes(field)||!window.KeyframeEffect||
+     !('pseudoElement' in KeyframeEffect.prototype)||!next.offsetWidth)return;
+  const dx=prev.offsetLeft-next.offsetLeft+(prev.offsetWidth-next.offsetWidth)/2;
+  next.animate([
+    {transform:'translateX('+dx+'px) scaleX('+(prev.offsetWidth/next.offsetWidth)+')'},
+    {transform:'none'}
+  ],{pseudoElement:'::before',duration:245,easing:'cubic-bezier(.2,.76,.26,1)'});
+}
+$('teeth').innerHTML=['右上','左上','右下','左下'].map((part,q)=>{
+  const cells=chart.slice(q*7,q*7+7).map(id=>'<button data-tooth="'+id+'" aria-label="'+id+' '+nameOf(id)+'" title="'+nameOf(id)+'">'+id+'</button>');
+  return '<div class="quadrant" role="group" aria-label="'+part+'颌"><span aria-hidden="true"><b>'+part+'</b><small>'+part[1]+'颌</small></span>'+cells.join('')+'</div>';
+}).join('');
 $('views').innerHTML=faces.map(face=>'<button data-face="'+face+'"><canvas aria-hidden="true"></canvas><span></span></button>').join('');
 const faceBtns=$$('[data-face]');
 function picker(open){
@@ -74,7 +116,7 @@ function detail(){
   let html='';
   if(S.tab==='notes'){
     html='<h3>牙体外形<button data-go="'+d.focus[0]+'">'+d.focus[1]+icon('ArrowUpRight')+'</button></h3><p>'+d.surface+'</p>'+
-      '<h3 style="--dot:#ec7867">髓腔形态<button data-go="cross">看横剖'+icon('ArrowUpRight')+'</button></h3><p>'+d.pulp+'</p>'+
+      '<h3 class="pulp-title">髓腔形态<button data-go="cross">看横剖'+icon('ArrowUpRight')+'</button></h3><p>'+d.pulp+'</p>'+
       '<div class="prompt"><strong>'+icon('PencilLine')+'画牙提示</strong>'+d.cue+'</div>';
   }else if(S.tab==='dims'){
     html=dims()+'<p class="small">按《画牙图册 2028》第 '+box+' 页二倍框架换算。数值用于绘图，不能作为个体测量值。</p><div class="jump"><button data-action="practice">'+icon('PencilLine')+'打开五面练习页</button></div>';
@@ -108,6 +150,7 @@ function cutCaption(){
 }
 function controls(){
   const cut=S.mode==='cut';
+  $('viewer').dataset.layer=S.mode;
   $('model').setAttribute('aria-label',nameText()+'，'+modes[S.mode]+'。可拖动旋转、滚轮缩放，用方向键旋转，0 键复位。');
   $('labels').disabled=cut;press($('labels'),S.labels&&!cut);
   $('labels').title=cut?'剖切时隐藏标注':'切换结构标注';
@@ -224,8 +267,8 @@ function signModel(canvas,width,height){
   ctx.textBaseline='middle';
   ctx.lineJoin='round';
   ctx.lineWidth=2;
-  ctx.strokeStyle='rgba(12,36,48,.36)';
-  ctx.fillStyle='rgba(204,237,237,.57)';
+  ctx.strokeStyle=dark?'rgba(10,14,25,.36)':'rgba(255,255,255,.38)';
+  ctx.fillStyle=dark?'rgba(224,233,249,.62)':'rgba(35,53,78,.59)';
   ctx.strokeText(watermark,x,y);
   ctx.fillText(watermark,x,y);
   ctx.restore();
@@ -235,6 +278,7 @@ function annotations(cam,width,height,leftLimit){
   const svg=$('leaders');
   if(!S.labels||S.mode==='cut'||drag||spinning){svg.replaceChildren();return;}
   const scale=width/cam.w, narrow=matchMedia('(max-width:680px)').matches;
+  const sideRail=!narrow||($('viewer').classList.contains('full')&&matchMedia('(max-height:490px) and (orientation:landscape)').matches);
   const occl=cam.rot[7]>.77;
   const shell=S.mode==='outer';
   const special=shell?model.land:model.horns;
@@ -252,23 +296,23 @@ function annotations(cam,width,height,leftLimit){
   const split=bounded(points.filter(p=>p.x<mid).length,Math.floor(points.length/2),Math.ceil(points.length/2));
   for(let side=0;side<2;side++){
     const items=(side?points.slice(split):points.slice(0,split)).sort((a,b)=>a.y-b.y);
-    const limit=narrow?29:39;
+    const limit=narrow?27:39;
     let last=6-limit;
     const seed=narrow?29:48;
     for(let i=0;i<items.length;i++){
       const p=items[i];
-      let yy=bounded(p.y+(i-(items.length-1)/2)*seed,Math.max(last+limit,narrow?18:26),(side?height-19:leftLimit)-(items.length-1-i)*limit);
-      if(side&&narrow)yy=Math.min(yy,height-151-(items.length-1-i)*limit);
+      const first=!side&&!$('axial').hidden?44:narrow?18:26;
+      const bottom=side?height-(sideRail?19:161):leftLimit;
+      const yy=bounded(p.y+(i-(items.length-1)/2)*seed,Math.max(last+limit,first),bottom-(items.length-1-i)*limit);
       last=yy;
-      const pad=narrow?13:Math.max(side?69:26,Math.min(146,width*(width<810?.096:.125)));
+      const pad=narrow?(side&&sideRail?62:13):Math.max(side?79:26,Math.min(146,width*(width<810?.096:.125)));
       const xt=side?width-pad:pad;
       const w=Math.min(p.name.length*(narrow?11:width>1110?15:14),90)+8;
       const target=xt+(side?-w:w);
       if(side?p.x>target-6:p.x<target+6)continue;
       const elbow=target+(p.x-target)*.46;
       svgText+='<path d="M'+p.x.toFixed(2)+' '+p.y.toFixed(2)+' L'+elbow.toFixed(2)+' '+yy.toFixed(2)+' H'+target+'"/>'+
-        '<circle cx="'+p.x+'" cy="'+p.y+'" r="5.1" fill="#19394255" stroke="white" stroke-opacity=".7"/>'+
-        '<circle cx="'+p.x+'" cy="'+p.y+'" r="2.5" fill="'+(shell?'#80f3d9':'#fff5ed')+'"/>'+
+        '<circle cx="'+p.x+'" cy="'+p.y+'" r="4.2" class="'+(shell?'landmark':'canal')+'"/>'+
         '<text x="'+xt+'" y="'+(yy+4)+'" text-anchor="'+(side?'end':'start')+'">'+p.name+'</text>';
     }
   }
@@ -359,7 +403,9 @@ async function load(reason='tooth'){
 }
 function select(id){
   if(!chart.includes(id))return;
+  const fromPicker=mobile()&&$('picker').contains(document.activeElement);
   picker(false);
+  if(fromPicker)$('fdi').focus({preventScroll:true});
   if(id===S.id&&model)return;
   S.id=id;S.alt=0;view(S.face||'free');load();
 }
@@ -367,13 +413,16 @@ function zoom(by){
   S.zoom=bounded(S.zoom*by,.55,3.4);paint(true);
 }
 function stopSpin(){
+  if(!spinning)return;
   spinning=false;press($('spin'),false);
   $('spin').title='自动旋转';
+  $('spin').innerHTML=icon('orbit');
 }
 function spin(){
   if(spinning){stopSpin();paint();save();return;}
   if(!model)return;
   spinning=true;press($('spin'),true);$('spin').title='停止旋转';
+  $('spin').innerHTML=icon('spinStop');
   let last=performance.now();S.face='';
   controls();
   function loop(time){
@@ -437,6 +486,7 @@ function reset(){
 }
 function expand(){
   const full=$('viewer').classList.toggle('full');
+  for(const el of $$('header,aside,footer'))el.inert=full;
   document.body.classList.toggle('expanded',full);press($('expand'),full);
   $('expand').title=full?'退出大图':'展开视窗';
   $('expand').setAttribute('aria-label',$('expand').title);
@@ -562,6 +612,7 @@ document.addEventListener('click',e=>{
   }
   if(d.paper){sheetMode=d.paper;makeSheet();return;}
   switch(d.action){
+    case 'appearance':changeAppearance();break;
     case 'prev':case 'next':select(chart[(chart.indexOf(S.id)+(d.action==='prev'?27:1))%chart.length]);break;
     case 'togglePicker':if(mobile())picker(!$('picker').classList.contains('open'));else $('teeth').querySelector('[aria-pressed=true]').focus();break;
     case 'plus':zoom(1.2);break;

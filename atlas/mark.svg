@@ -1,5 +1,14 @@
-<svg viewBox="0 0 44 44" fill="none" xmlns="http://www.w3.org/2000/svg">
-<rect width="44" height="44" rx="13" fill="#087d76"/>
-<path d="M22 9.8C16.6 7 10.3 7.8 9.3 13.8c-.9 5.1 2.6 8.3 3.5 12.6 1.5 7.1 2.3 9.1 4.1 9.1 2.9 0 1.6-11.8 5.1-11.8s2.2 11.8 5.1 11.8c1.8 0 2.6-2 4.1-9.1.9-4.3 4.4-7.5 3.5-12.6-1-6-7.3-6.8-12.7-4Z" stroke="white" stroke-width="2.25" stroke-linejoin="round"/>
-<path d="M15.8 14.2 17.6 20l-.7 8.1 3.1-8.2h4l3.1 8.2-.7-8.1 1.8-5.8-4.7 3.1h-3Z" fill="#91efda"/>
+<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+ <defs>
+  <linearGradient id="blue" x1="14" y1="0" x2="44" y2="64" gradientUnits="userSpaceOnUse">
+   <stop stop-color="#70c4ff"/><stop offset=".48" stop-color="#2186fa"/><stop offset="1" stop-color="#0054d7"/>
+  </linearGradient>
+  <linearGradient id="enamel" x2=".45" y2="1">
+   <stop stop-color="white"/><stop offset=".68" stop-color="#fbfeff"/><stop offset="1" stop-color="#cdeeff"/>
+  </linearGradient>
+ </defs>
+ <path fill="url(#blue)" d="M32 0C12 0 8 1.6 3.6 8.2 1 12 0 16.6 0 32s1 20 3.6 23.8C8 62.4 12 64 32 64s24-1.6 28.4-8.2C63 52 64 47.4 64 32s-1-20-3.6-23.8C56 1.6 52 0 32 0Z"/>
+ <path fill="#0144ac" opacity=".26" d="M32 16c-7.6-4.4-20-2-19.3 9.6.4 6.4 4.1 10.2 5.1 16 3.1 17.2 9.1 16.8 10.3 5.2 1.3-12.5 6.5-12.5 7.8 0 1.2 11.6 7.2 12 10.3-5.2 1-5.8 4.7-9.6 5.1-16C52 14 39.6 11.6 32 16Z"/>
+ <path fill="url(#enamel)" d="M32 14.5c-7.6-4.4-20-2-19.3 9.6.4 6.4 4.1 10.2 5.1 16 3.1 17.2 9.1 16.8 10.3 5.2 1.3-12.5 6.5-12.5 7.8 0 1.2 11.6 7.2 12 10.3-5.2 1-5.8 4.7-9.6 5.1-16 .7-11.6-11.7-14-19.3-9.6Z"/>
+ <path fill="#1885f5" d="M24 20.4c3.2.2 5.1 2.4 8 2.4s4.8-2.2 8-2.4c-2.6 4.6-2.9 6.7-.8 17.1-3-7.4-4.7-8.5-7.2-8.5s-4.2 1.1-7.2 8.5c2.1-10.4 1.8-12.5-.8-17.1Z"/>
 </svg>
