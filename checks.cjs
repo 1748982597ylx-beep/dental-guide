@@ -99,7 +99,7 @@ new vm.Script(read('app.js'));
 // random object IDs. Compare visible geometry and poses, including a seek back.
 const T = require('./three.min.js');
 const {studio,make} = vm.runInThisContext(
-  read('anatomy.js')+'\n'+read('motion.js')+'\n;({studio:dentalStudio,make:procedureMotion})'
+  read('consult/surfaces.js')+'\n'+read('anatomy.js')+'\n'+read('motion.js')+'\n;({studio:dentalStudio,make:procedureMotion})'
 );
 const {createHash}=require('node:crypto');
 const hash=data=>createHash('sha256').update(data).digest('hex');
@@ -111,7 +111,9 @@ function pose(scene,t,label){
   const parts=[JSON.stringify(view)];
   root.traverseVisible(o=>{
     if(!o.isMesh)return;
-    const pos=o.geometry.attributes.position;
+    const {position:pos,uv,color}=o.geometry.attributes;
+    if(o.material.map||o.material.bumpMap)assert(uv&&uv.count===pos.count,label+' texture coordinates');
+    if(o.material.vertexColors)assert(color&&color.count===pos.count,label+' vertex colours');
     let saved=geometryCache.get(pos);
     if(saved?.version!==pos.version){
       assert(pos.count>0&&pos.array.every(Number.isFinite),label+' geometry');
@@ -144,3 +146,58 @@ for(const [key,f] of Object.entries(flows)){
 assert.equal(clips.size,total);
 console.log(clips.size+' distinct 3D timelines with replay and share links.');
 console.log(Object.keys(topics).length+' topics, '+art.size+' topic images, '+Object.keys(comparisons).length+' comparisons, '+Object.keys(sources).length+' sources. Checks passed.');
+
+// Exercise the comparison models in the order in which their scripts load.
+// Capture the scene before post-processing, without requiring a GPU in CI.
+{
+  const html=read('consult/index.html'),sources=[];
+  for(const [,file] of html.matchAll(/<script src="([^."]+\.js)(?:\?[^"]*)?"/g)){
+    if(!['consult.js','cards.js','cases.js'].includes(file))sources.push(read('consult/'+file));
+  }
+  let scene;
+  class InspectRenderer {
+    constructor(){
+      this.shadowMap={};this.extensions={has:()=>false};this.capabilities={isWebGL2:false};
+    }
+    setSize(){}
+    setRenderTarget(t){this.capture=!!t}
+    render(s){if(this.capture){scene=s;scene.updateMatrixWorld(true)}}
+  }
+  const THREE={...T,WebGLRenderer:InspectRenderer};
+  const {consultationModel,restorationModel,startViews}=vm.runInNewContext(
+    sources.join('\n')+'\n;({consultationModel,restorationModel,startViews})',
+    {document:{createElement:()=>({addEventListener(){}})}}
+  );
+  const seen=new WeakMap();
+  let count=0;
+  for(const family of ['tooth','gap','front','arch']){
+    const model=family==='tooth'?consultationModel(THREE):restorationModel(THREE,family);
+    const last=['tooth','gap'].includes(family)?4:3;
+    for(const solo of [false,true])for(const stop of [0,13,31,49,63,88,100,101]){
+      const progress=Math.min(stop,100);
+      for(let id=1;id<=last;id++){
+        const label=[family,id,solo,progress].join('/');
+        const view=model.render({drawImage(){}},842,646,{...startViews[family],
+          solo,id,progress,naturalTone:stop===101,equal:true});
+        for(const point of view.points??[view.defect,view.prep])assert(point.every(Number.isFinite),label);
+        scene.traverseVisible(o=>{
+          if(!o.isMesh)return;
+          assert(o.matrixWorld.elements.every(Number.isFinite),label);
+          const g=o.geometry,{position,normal,color,uv}=g.attributes;
+          assert(normal&&position,label);
+          if(o.material.vertexColors)assert(color,label+' colours');
+          if(o.material.map||o.material.bumpMap)assert(uv,label+' texture coordinates');
+          if(o.morphTargetInfluences)assert(o.morphTargetInfluences.every(Number.isFinite),label);
+          for(const attr of [...Object.values(g.attributes),...Object.values(g.morphAttributes).flat()]){
+            if(seen.get(attr)===attr.version)continue;
+            assert.equal(attr.count,position.count,label);
+            assert(attr.array.every(Number.isFinite),label);
+            seen.set(attr,attr.version);
+          }
+        });
+        count++;
+      }
+    }
+  }
+  console.log(count+' chairside model states checked.');
+}

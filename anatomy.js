@@ -13,9 +13,18 @@ function dentalStudio(T){
   const mat=(color,roughness=.36,metalness=0,extra={})=>new T.MeshStandardMaterial({
     color,roughness,metalness,side:T.DoubleSide,...extra
   });
-  const enamel=mat(0xffffff,.275,0,{vertexColors:true}), gingiva=mat(0xffffff,.39,0,{vertexColors:true}),
-    metal=mat(silver,.245,.87), satin=mat(steel,.34,.73), rubber=mat(aqua,.48), ceramic=mat(porcelain,.24),
-    ivory=mat(warm,.47), resin=mat(0xbcece4,.27), darkMetal=mat(0x4a6474,.31,.64);
+  // Keep material coordinates on the teeth, even as the camera, bur or
+  // restoration moves. Textures and lighting match the treatment comparison.
+  const layers=dentalSurfaces(T),{enamel,tissue:gingiva}=layers;
+  const {glaze,gingival,wet}=layers;
+  const porcelainLayer=(color,roughness)=>wet(glaze,roughness,.62,[.204,.254,.301],
+    {color,vertexColors:false,bumpScale:.029,envMapIntensity:.817});
+  const acrylic=wet(gingival,.293,.505,[.226,.111,.109],{color:0xf59b99,vertexColors:false,bumpScale:.03});
+  const metal=mat(silver,.213,.86),satin=mat(steel,.32,.73),rubber=mat(aqua,.48),
+    ceramic=porcelainLayer(0xfff4df,.238),ivory=mat(warm,.47),resin=porcelainLayer(0xbcece4,.273),darkMetal=mat(0x4a6474,.31,.64);
+  const textureSet=new Set([glaze.map,gingival.map,layers.trabecular.map]);
+  const math={C:hex,pi,cos,sin,abs,min,max,pow,mix:blend,clamp:sat,ease:ramp,sgn:signed,bell:gauss};
+  const {fissures,tableHeight}=occlusalForm(math),face=incisalForm(math);
   const glass=(color,opacity=.38)=>mat(color,.29,.04,{transparent:true,opacity,depthWrite:false});
   const palette=new Map();
   function material(c){
@@ -75,24 +84,26 @@ function dentalStudio(T){
       }
       pos.needsUpdate=true;if(tint)tint.needsUpdate=true;geo.computeVertexNormals();geo.computeBoundingSphere();
     }
-    update(fn);const o=mesh(p,geo,c);o.reshape=update;return o;
+    update(fn);
+    if(material(c).map){
+      const uv=new T.BufferAttribute(new Float32Array(N*2),2);
+      for(let i=0;i<N;i++)uv.setXY(i,(i%cols)/n,Math.floor(i/cols)/m);
+      geo.setAttribute('uv',uv);
+    }
+    const o=mesh(p,geo,c);o.reshape=update;return o;
   }
   const revolve=(p,c,profile,n=56)=>surface(p,c,n,profile.length-1,(a,u,i)=>{
     const [y,r]=profile[i];return [r*cos(a),y,r*sin(a)];
   });
   const S=2.08;
   const radial=(a,k=.73)=>[signed(cos(a),k),signed(sin(a),k)];
-  const top=(x,z)=>{
-    const peaks=gauss((x-.53)/.34)+gauss((x+.5)/.37);
-    const ridges=gauss((z-.51)/.36)+.91*gauss((z+.52)/.36);
-    const grooves=gauss((z+.075*sin(x*6))/.066)*gauss(x/.73)+gauss((x+.06*sin(8*z))/.062)*gauss(z/.69)
-      +.61*gauss((abs(z)-.77*(abs(x)-.21))/.046)*gauss((abs(x)-.352)/.213);
-    const valley=gauss(x/.49)*gauss(z/.54);
-    return [1.547+.207*peaks*ridges+.033*peaks+.023*ridges-.151*valley-.055*grooves,grooves+valley*.35];
+  const top=(x,z,i=1)=>{
+    const groove=fissures(i,x,z);
+    return [1.421+.178*(tableHeight(i,x,z,groove)-6.02),groove];
   };
   // Profiles run from the cervical margin over the line angles to the occlusal table.
-  function polar(a,j){
-    const [x,z]=radial(a), f=.995+.017*cos(a*3+.6)+.013*sin(a*5);
+  function polar(a,j,i){
+    const [x,z]=radial(a,i===0?.931:.735), f=.995+.014*cos(a*3+.6)+.009*sin(a*5+i);
     let r,h,groove=0;
     if(j<16){
       const u=j/16;
@@ -100,29 +111,32 @@ function dentalStudio(T){
       h=-.19+1.34*u+.08*cos(2*a)*(1-u);
     }else if(j<27){
       const phi=(j-16)/11*pi/2;
-      r=.70+.305*cos(phi);h=blend(1.15,top(x*.70,z*.70)[0],sin(phi));
+      r=.70+.305*cos(phi);h=blend(1.15,top(x*.70,z*.70,i)[0],sin(phi));
     }else{
       r=.7*(1-(j-27)/32);
-      [h,groove]=top(x*r,z*r);
+      [h,groove]=top(x*r,z*r,i);
     }
-    return [x*r*f,h,z*r*.94*f,groove];
+    const line=.038*gauss((x+.201+.017*sin(j*.42))/.094)+.048*gauss((x-.379-.022*cos(j*.31))/.088);
+    const lobe=(z>0&&i===1?line:.046*gauss((x+.021)/.108))*ramp(j,3,15)*(1-ramp(j,20,28));
+    const fold=(.005*cos(12*a+j*.092)+.003*cos(17*a-j*.21))*ramp(j,0,9)*(1-ramp(j,19,28));
+    return [x*r*f*(1+fold),h,z*r*.94*f*(1-lobe+fold),groove+.75*lobe];
   }
-  const neck=hex(0xdba96e),body=hex(0xfff8e8),edge=hex(0xecf6ff),shade=hex(0x926344);
-  function molar(p,x=0,kind='tooth',color=null,detail=true){
+  const neck=hex(0xe1b27f),body=hex(0xffefd4),edge=hex(0xdceafa),shade=hex(0xac7344);
+  function molar(p,x=0,kind='tooth',color=null,detail=true,form=1){
     const g=group(p,x);
-    const n=detail?84:32,m=detail?59:23;
+    const n=detail?112:62,m=detail?59:42;
     // Position and color are stored separately for local material removal.
     const o=surface(g,color||enamel,n,m,(a,u)=>{
       const j=u*59;
-      let [X,Y,Z,groove]=polar(a,j);
+      let [X,Y,Z,groove]=polar(a,j,form);
       const depth=sqrt((X/.55)**2+(Z/.52)**2);
       const tint=neck.clone().lerp(body,ramp(Y,-.32,1.23)).lerp(edge,ramp(Y,1.26,1.8)*.54);
       if(kind==='tooth'&&j<24){
         const flute=sin(3*a+.26)*.012+.011*cos(6*a+.25*Y);
         Z+=flute*sin(j*pi/24)*Z;
       }
-      tint.multiplyScalar(1-.27*gauss((abs(X)-1)/.11)-.29*gauss(Y/.15));
-      tint.lerp(shade,min(.76,groove*.55)).multiplyScalar(1-.035*abs(cos(3*a))*ramp(Y,.18,.65));
+      tint.multiplyScalar(1-.27*gauss((abs(X)-1)/.11)-.127*gauss(Y/.18));
+      tint.lerp(shade,min(.853,groove*.592)).multiplyScalar(1-.035*abs(cos(3*a))*ramp(Y,.18,.65));
       if(kind==='prep'||kind==='core'){
         [X,Y,Z]=prepared(a,j);
         tint.copy(hex(kind==='prep'?0xe9c991:0xe4d8b1)).multiplyScalar(.79+.21*ramp(Y,0,1));
@@ -140,7 +154,7 @@ function dentalStudio(T){
       }
       return [X,Y,Z,tint];
     });
-    g.shell=o;
+    g.shell=o;g.columns=n;
     if(kind==='cap'){
       // Return surface of the ceramic, open at the gingival margin.
       surface(g,mat(0xe3e5da,.49),n,12,(a,u)=>{
@@ -159,12 +173,13 @@ function dentalStudio(T){
   function prepare(o){
     const geo=o.shell.geometry,xyz=geo.attributes.position,col=geo.attributes.color;
     const src=xyz.array.slice(),tints=col.array.slice(),dest=new Float32Array(src.length),cut=hex(0xefd19e);
-    for(let i=0;i<xyz.count;i++)dest.set(prepared(i%84*tau/84,Math.floor(i/84)),i*3);
+    const n=o.columns;
+    for(let i=0;i<xyz.count;i++)dest.set(prepared(i%n*tau/n,Math.floor(i/n)*59/(xyz.count/n-1)),i*3);
     let last=-1;
     return t=>{
       if(t===last)return;last=t;
       for(let i=0;i<xyz.count;i++){
-        const a=i%84/84,j=Math.floor(i/84);
+        const a=i%n/n,j=Math.floor(i/n)*59/(xyz.count/n-1);
         const circum=ramp(t,.56*a-.041,.56*a+.071);
         const across=.56+.32*(.5+.48*src[i*3]);
         const table=ramp(t,across,across+.112);
@@ -180,9 +195,12 @@ function dentalStudio(T){
   }
   function roots(p,x=0){
     const g=group(p,x);
-    for(let s of [-1,1])surface(g,ivory,32,20,(a,u)=>{
-      const w=.51*pow(u,.46);
-      return [s*(.58-.27*u)+cos(a)*w,-2.36+u*2.39,.69*sin(a)*pow(u,.42)];
+    for(const s of [-1,1])surface(g,layers.rootMat,54,37,(a,u)=>{
+      const w=sqrt(1-(1-u)**6.3)*(.371+.629*u);
+      const x=s*(.652-.324*u+.074*sin(3.9*u))+.416*cos(a)*w;
+      const y=-2.401+2.448*u+.127*(s>0?1:0)*(1-u);
+      const c=hex(0xf4d6a5).lerp(hex(0xe5b87f),1-u).multiplyScalar(.968+.035*cos(3*a+4*u)-.16*gauss((cos(a)+.3)/.25));
+      return [x,y,.702*sin(a)*w-.05*(1-u),c];
     });
     return g;
   }
@@ -228,64 +246,65 @@ function dentalStudio(T){
     cut.setAttribute('position',new T.Float32BufferAttribute(positions,3));
     cut.setAttribute('normal',new T.Float32BufferAttribute(normals,3));
     if(color)cut.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+    const uv=[];
+    for(let k=0;k<positions.length;k+=3)uv.push(.5+.372*positions[k]+.036*positions[k+2],.41*positions[k+1]);
+    cut.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
     shell.geometry=cut;geo.dispose();
   }
   // A sculpted incisor, with a broad incisal edge, convex labial surface and mamelons.
-  function incisor(p,x=0,kind='front',color=null){
+  function anteriorPoint(a,u,form=0,side=1){
+    const [x,y,z,c]=face(a,u,form,side);
+    return [x*.219,y*.199,z*.201,c];
+  }
+  function incisor(p,x=0,kind='front',color=null,form=0){
     const g=group(p,x);
-    g.shell=surface(g,color||enamel,56,26,(a,u)=>{
-      const [rx,rz]=radial(a,.63),curve=1-ramp(u,.89,1)*.9998;
-      const w=.703+.26*sin(1.96*u)+.027*sin(4*u);
-      const X=rx*w*curve;
-      const Y=-.22+2.48*min(u,.935)-.079*X*X+.023*cos(10*X)*u;
-      let Z=(.69-.43*u*u)*rz*sqrt(curve)+.14*sin(u*pi)+.07*u;
-      Z+=(.018*cos(7*X)+.008*cos(10*X+u*1.7))*rz;
-      if(kind==='prep')Z-=.115*ramp(rz,0,.9);
-      const tint=neck.clone().lerp(body,ramp(Y,-.32,1.61)).lerp(edge,.66*ramp(Y,1.55,2.04));
+    g.shell=surface(g,color||enamel,86,52,(a,u)=>{
+      const [X,Y,Z,tint]=anteriorPoint(a,u,form,x<0?-1:1);
+      const reduction=kind==='prep'?.115*ramp(Z,0,.465)*ramp(Y,-.08,.216):0;
       if(kind==='dark')tint.lerp(hex(0xb4804b),.52);
-      return [X,Y,Z,tint];
+      return [X,Y,Z-reduction,tint];
     });
     if(kind==='chip'||kind==='fragment')splitEdge(g.shell,kind==='fragment');
     return g;
   }
   function veneer(p,c=ceramic){
     const g=group(p);
-    surface(g,c,56,26,(a,u)=>{
-      const X=signed(cos(a),.59)*(.716+.245*sin(u*1.88))*(1-ramp(u,.96,1));
-      const y=.04+1.995*min(u*1.037,1)-.072*X*X;
-      const w=1-.29*X*X-.19*X**6;
-      return [X,y,w*(.69+.113*sin(pi*u)-.339*u*u)+.081*sin(a)+.035];
+    surface(g,c,108,56,(a,u)=>{
+      const v=pi*(.5-.544*cos(a)),start=.134+.073*pow(abs(cos(v)),2.7);
+      const [x,y,z]=anteriorPoint(v,start+(1-start)*u);
+      return [x*1.004,y+.006,z+.014-.064*(1-signed(sin(a),.52))];
     });return g;
   }
   // Gingival papillae are raised between teeth; cervical shadows follow each tooth.
-  function jaw(p,occupied=[-S,0,S],cut=false){
+  function jaw(p,occupied=[-S,0,S],cut=false,anterior=false){
     const g=group(p),W=3.21,bottom=cut?-.4:-1.41;
-    const gumColor=hex(0xd56873),gumTop=hex(0xec9081),shadow=hex(0x9d3f4c);
-    surface(g,gingiva,28,100,(a,u)=>{
-      const x=(u-.5)*W*2,z=signed(cos(a),.53),h=signed(sin(a),.54);
-      let pap=0,bulge=0,ao=0;
+    const gumColor=hex(0xc23952),gumTop=hex(0xff9e96),lip=hex(0xffaea1);
+    function profile(a,x){
+      const z=signed(cos(a),.61),h=signed(sin(a),.601),t=(h+1)*.5;
+      let pap=0,bulge=0,r=10;
       for(const dx of occupied){
         const d=abs(x-dx);
-        pap=max(pap,.247*gauss((d-1.01)/.32));
-        bulge=max(bulge,.145*gauss(d/.7));
-        ao=max(ao,gauss(d/.95)*gauss((abs(z)-.59)/.29));
+        pap=max(pap,anterior?.483*gauss((d-1.016)/.431):.361*gauss((d-1.016)/.369));
+        bulge=max(bulge,.144*gauss(d/.664));
+        r=min(r,pow(pow(d,2.41)+pow(abs(z)*1.254,2.41),1/2.41));
       }
-      const t=(h+1)/2,Y=blend(bottom,.028+pap+bulge*.07,t)-.132*z*z+.013*sin(x*5.4+z*4);
-      const Z=z*(1.05+bulge+.048*sin(2.4*x)+.068*cos(2.5*Y))*(1-.32*ramp(abs(x),3.01,3.22));
-      const color=gumColor.clone().lerp(gumTop,t*.9).lerp(shadow,.71*ao*t);
-      color.multiplyScalar(1+.012*sin(29*x+9*z)*cos(47*z)+.022*cos(8*x+4*Y));
-      return [x,Y,cut?min(.045,Z):Z,color];
-    });
+      const collar=gauss((r-.889)/.098)*ramp(t,.71,.94);
+      const y=blend(bottom,.082+pap+.087*collar,t)-.152*z*z+.012*sin(x*6.6+z*3.2);
+      const w=z*(1.067+bulge+.039*sin(2.9*x)+.042*cos(5*y)+.022*sin(7.2*x-y*2))*(1-.31*ramp(abs(x),2.899,3.24));
+      const color=gumColor.clone().lerp(gumTop,ramp(y,-1.423,.031)).lerp(lip,.79*collar);
+      color.multiplyScalar(.98+.012*sin(29*x+9*z)*cos(47*z)+.039*cos(8*x+4*y)-.19*gauss((r-.82)/.06)*t);
+      return [x,y,cut?min(.045,w):w,color];
+    }
+    const band=surface(g,gingiva,68,144,(a,u)=>profile(a,(u-.5)*W*2));
+    const {position,uv}=band.geometry.attributes;
+    for(let i=0;i<position.count;i++){
+      const z=position.getZ(i),y=position.getY(i);
+      uv.setXY(i,position.getX(i)/3.38,(z-Math.sign(z)*min(0,y)*.86)/3.38);
+    }
     for(const k of [-1,1]){
-      const edgeX=k*W;
-      const material=mat(0xd7777b,.54);
-      surface(g,material,28,3,(a,u)=>{
-        const z=signed(cos(a),.53),h=signed(sin(a),.54),t=(h+1)/2;
-        const b=occupied.reduce((m,dx)=>max(m,.145*gauss(abs(edgeX-dx)/.7)),0);
-        const pap=occupied.reduce((m,dx)=>max(m,.247*gauss((abs(edgeX-dx)-1.01)/.32)),0);
-        const yy=blend(bottom,.028+pap+b*.07,t)-.132*z*z+.013*sin(edgeX*5.4+z*4);
-        const zz=z*(1.05+b+.048*sin(2.4*edgeX)+.068*cos(2.5*yy))*(1-.32*ramp(W,3.01,3.22));
-        return [edgeX+k*.025*u,blend(yy,bottom/2,u),blend(cut?min(.045,zz):zz,cut?-.39:0,u)];
+      surface(g,gingiva,68,5,(a,u)=>{
+        const [x,y,z,c]=profile(a,k*W);
+        return [x+k*.032*sin(u*pi),blend(y,bottom/2,u),blend(z,cut?-.39:0,u),c];
       });
     }
     return g;
@@ -433,7 +452,8 @@ function dentalStudio(T){
     Object.assign(key.shadow.camera,{left:-6,right:6,top:6,bottom:-6,near:.1,far:31});
     key.shadow.mapSize.set(1024,1024);key.shadow.bias=-.00042;key.shadow.normalBias=.022;key.shadow.radius=2.5;
     node(sc,new T.DirectionalLight(0xb4dffc,1.13),5,4,-6);
-    node(sc,new T.HemisphereLight(0xf0faff,0xf7b398,.29));
+    node(sc,new T.HemisphereLight(0xf0faff,0xf7b398,.32));
+    node(sc,new T.DirectionalLight(0xfff3ea,.421),-1,-4,8);
     const root=group(sc);
     const renderer=new T.WebGLRenderer({alpha:true,antialias:true,powerPreference:'low-power',preserveDrawingBuffer:true});
     renderer.localClippingEnabled=true;renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
@@ -441,7 +461,7 @@ function dentalStudio(T){
     renderer.setClearColor(0x000000,0);
     const canvas=renderer.domElement;
     function render(view,w,h,offset={x:0,y:0,zoom:1}){
-      const dpr=min(window.devicePixelRatio||1,1.85,1500/w);
+      const dpr=min(max(1.45,window.devicePixelRatio||1),2,1640/w);
       const W=Math.round(w*dpr),H=Math.round(h*dpr);
       if(W!==canvas.width||H!==canvas.height)renderer.setSize(W,H,false);
       const a=view.yaw+offset.x,b=max(-.81,min(1.53,view.elev+offset.y));
@@ -461,13 +481,14 @@ function dentalStudio(T){
       if(o.geometry&&o.geometry!==ballGeo)geo.add(o.geometry);
       if(o.material)mats.add(o.material);});
     root.clear();for(const g of geo)g.dispose();
-    for(const m of mats){if(m.map)m.map.dispose();m.dispose()}
+    for(const m of mats){if(m.map&&!textureSet.has(m.map))m.map.dispose();m.dispose()}
   }
-  return {T,pi,tau,sin,cos,abs,max,min,sqrt,exp,pow,v,sat,blend,ramp,gauss,signed,hex,skin,light,porcelain,warm,gold,blue,mint,aqua,dark,silver,steel,red,mat,enamel,gingiva,metal,satin,rubber,ceramic,ivory,resin,darkMetal,glass,node,group,mesh,rotate,size,ball,rod,box,round,ring,pipe,bar,surface,revolve,S,radial,top,molar,prepare,roots,incisor,veneer,jaw,grip,handpiece,instrument,stage,release};
+  return {layers,acrylic,T,pi,tau,sin,cos,abs,max,min,sqrt,exp,pow,v,sat,blend,ramp,gauss,signed,hex,skin,light,porcelain,warm,gold,blue,mint,aqua,dark,silver,steel,red,mat,enamel,gingiva,metal,satin,rubber,ceramic,ivory,resin,darkMetal,glass,node,group,mesh,rotate,size,ball,rod,box,round,ring,pipe,bar,surface,revolve,S,radial,top,molar,prepare,roots,incisor,veneer,jaw,grip,handpiece,instrument,stage,release};
 }
 
 // Restorative components use the same cervical, occlusal and implant interfaces.
 function restorativeParts(k){
+  const {layers,acrylic}=k;
   const {T,pi,tau,sin,cos,abs,max,min,sqrt,exp,pow,v,sat,blend,ramp,gauss,signed,hex,skin,light,porcelain,warm,gold,blue,mint,aqua,dark,silver,steel,red,mat,enamel,gingiva,metal,satin,rubber,ceramic,ivory,resin,darkMetal,glass,node,group,mesh,rotate,size,ball,rod,box,round,ring,pipe,bar,surface,revolve,S,radial,top,molar,prepare,roots,incisor,veneer,jaw}=k;
   function segment(p,kind='tooth',options={}){
     const g=group(p),gap=kind==='gap',cut=options.cut;
@@ -475,7 +496,7 @@ function restorativeParts(k){
     if(!options.nogum)jaw(g,positions,cut);
     g.sides=[];
     for(const x of [-S,S]){
-      const t=molar(g,x,options.stumps?'prep':'tooth',null,!!options.detail);
+      const t=molar(g,x,options.stumps?'prep':'tooth',null,!!options.detail,x>0?2:0);
       if(!options.stumps){
         t.rotation.y=x>0?.14:-.095;
         size(t,x>0?.968:.98,x>0?.962:1.016,x>0?.925:.971);
@@ -504,10 +525,10 @@ function restorativeParts(k){
   function front(p,kind,back=false){
     const g=group(p,0,1.96);g.scale.y=-1;
     const arch=group(g);size(arch,.938,.9,.89);
-    jaw(arch,kind==='gap'?[-S,S]:[-S,0,S]);
-    for(const x of [-1.958,1.958]){
+    jaw(arch,kind==='gap'?[-S,S]:[-S,0,S],false,true);
+    for(const x of [-1.885,1.885]){
       const adj=incisor(g,x);adj.rotation.y=x*.087;
-      if(x>0){size(adj,.881,.925,.917);adj.position.x=1.847;adj.rotation.z=-.032}
+      if(x>0){size(adj,.881,.925,.917);adj.position.x=1.775;adj.rotation.z=-.032}
       else size(adj,.986,1.005,1);
     }
     if(kind!=='gap')g.tooth=incisor(g,0,kind);
@@ -556,22 +577,11 @@ function restorativeParts(k){
   }
   // The labial wall is removed in this view so the roots and the osteotomy stay visible.
   function bone(p,positions=[0],floor=-2.61,wide=3.197,closed=false){
-    const g=group(p),cortex=mat(0xeab387,.65),inner=mat(0xffdab1,.79);
-    round(g,cortex,0,(floor-.28)/2,-.545,wide*2,-floor-.28,1.112,.154);
-    round(g,inner,0,(floor-.28)/2,.012,wide*2-.221,-floor-.578,.108,.037);
-    const speckles=group(g);
-    let seed=771;
-    const random=()=>{seed=seed*16807%2147483647;return seed/2147483647};
-    const scatter=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),mat(0xd39166,.82),490);
-    let count=0;
-    for(let i=0;i<490;i++){
-      const x=(random()-.5)*2*(wide-.22),y=blend(floor+.251,-.539,random());
-      if(positions.some(a=>abs(a-x)<.34&&y>-2.2))continue;
-      const o=new T.Object3D();o.position.set(x,y,.064);
-      o.scale.set(.012+random()*.039,.011+random()*.05,.011);o.rotation.z=random()*pi;
-      o.updateMatrix();scatter.setMatrixAt(count++,o.matrix);
-    }
-    scatter.count=count;speckles.add(scatter);
+    const g=group(p);
+    round(g,layers.cortical,0,(floor-.28)/2,-.545,wide*2,-floor-.28,1.112,.154);
+    const inner=round(g,layers.trabecular,0,(floor-.28)/2,.012,wide*2-.221,-floor-.578,.108,.037);
+    const {position:pts,uv}=inner.geometry.attributes;
+    for(let i=0;i<pts.count;i++)uv.setXY(i,pts.getX(i)/2.66,pts.getY(i)/2.37);
     if(!closed)for(const x of positions){
       const slot=group(g,x,-.212,.079);
       round(slot,mat(0x8d5241,.74),0,-.956,0,.648,1.92,.021,.01);
@@ -650,13 +660,24 @@ function restorativeParts(k){
   function shoe(p,c,y,width,depth,flat=.65){
     const path=new T.CatmullRomCurve3(horseshoe(y).map(a=>v(...a)));
     const g=group(p);
-    const line=Array.from({length:97},(_,i)=>[path.getPoint(i/96),path.getTangent(i/96)]);
-    surface(g,c,26,96,(a,t,j)=>{
-      const [pt,dir]=line[j],d=width*signed(cos(a),flat);
-      return [pt.x+dir.z*d,pt.y+depth*signed(sin(a),flat),pt.z-dir.x*d];
+    const gingival=c===gingiva,base=c===layers.saddleResin,shaped=gingival||base;
+    const n=shaped?52:26,m=shaped?192:96;
+    const line=Array.from({length:m+1},(_,i)=>[path.getPoint(i/m),path.getTangent(i/m)]);
+    const band=surface(g,c,n,m,(a,t,j)=>{
+      const [at,dir]=line[j];
+      const pad=shaped?.028*cos(t*tau*13+.46)+.013*sin(27*tau*t):0;
+      const d=(width+pad)*signed(cos(a),flat);
+      const b=signed(sin(a),flat);
+      const yy=at.y+depth*b+(base?.103:gingival?.056:0)*ramp(b,.22,1)*(.5-.5*cos(t*tau*13));
+      const col=shaped?hex(gingival?0xc4445b:0xf0848a).lerp(hex(0xffa598),gingival?ramp(yy,-.968,.16):.6+.32*b):null;
+      return [at.x+dir.z*d,yy,at.z-dir.x*d,col];
     });
-    for(let i of [0,96]){
-      const [pt]=line[i];ball(g,c,pt.x,y,pt.z,width,depth,.157);
+    if(shaped){
+      const uv=band.geometry.attributes.uv;
+      for(let i=0;i<uv.count;i++)uv.setXY(i,(i%n)/n,4.47*Math.floor(i/n)/m);
+    }
+    for(let i of [0,m]){
+      const [pt]=line[i];ball(g,shaped?acrylic:c,pt.x,y,pt.z,width,depth,.157);
     }
     return g;
   }
@@ -664,24 +685,24 @@ function restorativeParts(k){
     const g=group(p);
     teeth.forEach(({x,z,a,i,side},j)=>{
       if(indices&&!indices.includes(j))return;
-      const tooth=i<=2?incisor(g,x,'front',c):molar(g,x,'tooth',c,false);
+      const tooth=i<=2?incisor(g,x,'front',c,i):molar(g,x,'tooth',c,false,i<5?0:i===5?1:2);
       tooth.position.z=z;
       tooth.rotation.y=a;
-      size(tooth,i===0?.39:i===1?.355:i===2?.386:i<5?.421:.501,i<3?i===2?.516:.473:.521,i<=2?.485:.492);
+      size(tooth,i===0?.38:i===1?.359:i===2?.399:i<5?.421:.501,i<3?i===2?.516:.473:.521,i<=2?.485:.492);
       tooth.position.y=i<=2?-.078:0;
     });return g;
   }
   function arch(p,type='gum'){
     const g=group(p);
-    shoe(g,mat(0xda757d,.45),-.424,.744,.543);
-    shoe(g,mat(0xf39a91,.34),-.129,.57,.286);
+    shoe(g,gingiva,-.424,.744,.543);
+    shoe(g,gingiva,-.129,.57,.286);
     if(type==='partial')dentition(g,teeth.map((_,i)=>i).filter(i=>!missing.includes(i)));
     if(type==='full')dentition(g);
     return g;
   }
   function denture(p,type='teeth'){
     const g=group(p);
-    const base=shoe(g,mat(type==='wax'?0xe85d71:0xf49495,.28),.242,.701,.27);
+    const base=shoe(g,type==='wax'?mat(0xe85d71,.28):layers.saddleResin,.242,.701,.27);
     if(type==='rim')shoe(g,mat(0xe34c65,.39),.669,.469,.414,.35);
     else if(type==='tray'){
       shoe(g,mint,.524,.595,.145);
@@ -706,7 +727,7 @@ function restorativeParts(k){
     }
     for(let j of missing){
       const [x,y,z]=archPoint(j,.207);
-      ball(g,finished?skin:satin,x,y,z,finished?.574:.335,.138,finished?.539:.43);
+      ball(g,finished?acrylic:satin,x,y,z,finished?.574:.335,.138,finished?.539:.43);
       if(!finished){
         ring(g,metal,x,.363,z,.216,.035);
         bar(g,satin,[x,.264,z],[.77*x,.165,.77*z],.074);
