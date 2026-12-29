@@ -3,22 +3,23 @@
 function consultationModel(T) {
   const buffer=document.createElement('canvas'),K=theatre(T,buffer),A=dentalForms(K);
   const {scene,cam,renderer,v,C,cos,sin,pi,abs,max,min,hypot,atan2,mix,clamp,ease,group,mat,mesh}=K;
-  const {tooth,arch,roots,original,prepared,ceramic,fine}=A;
+  const {tooth,arch,roots,original,prepared,S,normals}=A;
   const top=original.attributes.position;
   const sourceColour=original.attributes.color;
   const shaded=(hex,k=1)=>C(hex).multiplyScalar(k);
-  const kept=mat(0xffffff,.258,0,{vertexColors:true,bumpMap:fine,bumpScale:.024,envMapIntensity:.79});
+  const kept=S.enamel;
   const working=mesh(tooth,original.clone(),kept);
   working.frustumCulled=false;
   const removable=group(tooth);
-  const cyan=mat(0x26b9b6,.254,.014,{envMapIntensity:.83});
+  const cyan=S.restoration;
   const inner=mat(0x218c90,.36,.01,{envMapIntensity:.59});
-  cyan.onBeforeCompile=inner.onBeforeCompile=shader=>{
+  const margin=shader=>{
     shader.vertexShader='attribute float cutDepth;varying float margin;\n'+shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n margin = cutDepth;');
     shader.fragmentShader='varying float margin;\n'+shader.fragmentShader.replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\nif(margin < 0.008) discard;');
   };
-  const natural=ceramic.clone();
-  natural.roughness=.228;
+  const coat=cyan.onBeforeCompile;
+  cyan.onBeforeCompile=shader=>{coat(shader);margin(shader)};
+  inner.onBeforeCompile=margin;
   // The common lesion is a shallow irregular loss in the occlusal table.
   // Three local preparations and one full coverage contour share the margins
   // of the same reference surface. The illustrated preparations cannot be
@@ -29,7 +30,7 @@ function consultationModel(T) {
     const active=new Uint8Array(p.count),deviation=new Float32Array(p.count);
     for(let k=0;k<p.count;k++){
       const x=top.getX(k),z=top.getZ(k),y=top.getY(k);
-      const white=C().fromBufferAttribute(sourceColour,k).lerp(C(0xfff6dc),.22);
+      const white=C().fromBufferAttribute(sourceColour,k);
       let shade=white,d=0;
       if(id!==4){
         // Inner contours share a longitudinal groove and retain cusps on
@@ -70,7 +71,7 @@ function consultationModel(T) {
       if(d>.0001)active[k]=1;
       else p.setXYZ(k,x,y,z);
     }
-    g.computeVertexNormals();
+    normals(g);
     if(id===0)return {g};
     // The exposed and fitting surfaces meet at the last unaltered row.
     // Only faces touching the altered footprint belong to the repair.
@@ -89,9 +90,9 @@ function consultationModel(T) {
     seat.castShadow=exterior.castShadow=false;
     seat.renderOrder=1;exterior.renderOrder=2;
     seat.material.polygonOffset=true;seat.material.polygonOffsetFactor=1;seat.material.polygonOffsetUnits=1;
-    exterior.material.polygonOffset=natural.polygonOffset=true;
-    exterior.material.polygonOffsetFactor=natural.polygonOffsetFactor=-1;
-    exterior.material.polygonOffsetUnits=natural.polygonOffsetUnits=-1;
+    exterior.material.polygonOffset=true;
+    exterior.material.polygonOffsetFactor=-1;
+    exterior.material.polygonOffsetUnits=-1;
     if(id===1)seat.visible=false;
     // The original geometry is the tooth-coloured outer surface at seating.
     return {g,o,exterior,seat,faces};
@@ -124,7 +125,7 @@ function consultationModel(T) {
       const s=clamp(u+.4*u*(1-u)*cos(z*1.34+x*.44));
       out.setY(j,mix(a.getY(j),y,s));
     }
-    out.needsUpdate=true;e.geometry.computeVertexNormals();
+    out.needsUpdate=true;normals(e.geometry);
   }
   const pos=(m,pt)=>pt.applyMatrix4(m.matrixWorld).project(cam);
   function render(dst,width,height,state){
@@ -141,6 +142,7 @@ function consultationModel(T) {
     const framingLift=ease(viewTime,.313,.555)*(1-ease(viewTime,.76,1));
     const buildup=ease(t,.345,1);
     const naturalLook=naturalTone&&t>.994;
+    cyan.color.set(naturalLook?0xfffdf8:0x20bfbd);
     morph(id,preparation);
     roots.visible=solo;
     arch.visible=!solo&&!thumbnail;
@@ -150,7 +152,6 @@ function consultationModel(T) {
       if(item.o.visible){
         if(id===1)addComposite(buildup);
         item.o.position.set(0,id===1?0:lift*(id===4?11.48:7.63),0);
-        item.exterior.material=naturalLook?natural:cyan;
         item.seat.visible=id!==1&&lift>.001;
       }
     }
@@ -165,7 +166,7 @@ function consultationModel(T) {
     const field=thumbnail?(id===1?13.9:id===4?17.2:15.48):
         solo?max(26.73+12.01*scaleLift,16.52/ratio):max(15.72+10.6*scaleLift,17.85/ratio);
     const dist=field/.539/zoom;
-    const look={eye:v(0,interior+dist*sin(theta),dist*cos(theta)),at:v(0,interior,0),angle:30.17,aperture:solo?0:.38,ev:1.22};
+    const look={eye:v(0,interior+dist*sin(theta),dist*cos(theta)),at:v(0,interior,0),angle:30.17,aperture:solo?0:.238,ev:1.21};
     K.draw(w,h,look,null);dst.drawImage(buffer,0,0,w,h);
     const mousePoint=(obj,p)=>{
       const q=pos(obj,p);return [(q.x+1)*.5,(1-q.y)*.5];

@@ -102,7 +102,7 @@ const ctrl=$('workspace'),views=[$('mainView'),$('otherView'),$('thirdView')],pe
 const stops=[0,31,63,100],keys=detail?.keys||['原来的牙','修整后','修补过程','修好后'];
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),prefers=matchMedia('(prefers-reduced-motion: reduce)');
 const byIndex=n=>String(n).padStart(5,'0');
-const src=n=>detail?(n>=100?window.cardsByCase:window.framesByCase)?.[family]?.[n]:window.chairViews?.[n]||'views/'+byIndex(n)+'.webp?v=8';
+const src=n=>detail?(n>=100?window.cardsByCase:window.framesByCase)?.[family]?.[n]:window.chairViews?.[n]||'views/'+byIndex(n)+'.webp?v=14';
 const fallbackCache=new Map();
 // The appearance is local to this teaching screen. No patient data is stored.
 const appearance=$('appearance');
@@ -352,15 +352,23 @@ function paintBackup(canvas,i){
  if(!im.naturalWidth)return;
  const c=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
  const s=Math.min(w/im.width,h/im.height);
- if(gap)c.clearRect(0,0,w,h);
- else{c.fillStyle='#e3f0f2';c.fillRect(0,0,w,h)}
- c.drawImage(im,(w-im.width*s)/2,(h-im.height*s)/2,im.width*s,im.height*s);
+ c.clearRect(0,0,w,h);
+ const pad=(h-im.height*s)/2;
+ c.drawImage(im,(w-im.width*s)/2,pad,im.width*s,im.height*s);
+ if(pad>1&&(front||!detail)){
+   // On a narrow phone each fallback can be shorter than its viewport.
+   // Feather the gingiva at the image edge as well as the canvas edge.
+   const cut=front?pad:h-pad;
+   const fade=c.createLinearGradient(0,cut,0,cut+(front?1:-1)*im.height*s*.114);
+   fade.addColorStop(0,'#0000');fade.addColorStop(1,'#000');
+   c.save();c.globalCompositeOperation='destination-in';c.fillStyle=fade;c.fillRect(0,0,w,h);c.restore();
+ }
 }
 function useFallback(){
  if(staticView)return;
  if(detail&&!window.framesByCase){
    const script=document.createElement('script');
-   script.src='frames.js?v=13';script.onload=schedule;
+   script.src='frames.js?v=14';script.onload=schedule;
    script.onerror=()=>text($('still'),'图片加载失败，请刷新');document.head.append(script);
  }
  staticView=true;solo=false;held=false;marking=false;closeup=-1;
@@ -372,12 +380,12 @@ function useFallback(){
 function schedule(){if(!frame)frame=requestAnimationFrame(render)}
 function render(){
  frame=0;
- const moving=gap&&!staticView&&(anim||cameraFrame||drag?.moved||$('level').matches(':active'));
+ const moving=!staticView&&(anim||cameraFrame||drag?.moved||$('level').matches(':active'));
  for(let i=0;i<planes();i++){
    const el=views[i],r=el.getBoundingClientRect(),p=pair?ids[i]:id;
    if(!r.width||!r.height)continue;
    const s=moving?Math.min(1.25,820/r.width):
-     gap&&!staticView?Math.min(2.6,Math.max(2,devicePixelRatio||1),1440/r.width):
+     !staticView?Math.min(2.6,Math.max(2,devicePixelRatio||1),1440/r.width):
      Math.min(2,Math.max(1.35,devicePixelRatio||1),1550/r.width);
    const w=Math.round(r.width*s),h=Math.round(r.height*s);
    if(w!==el.width||h!==el.height){el.width=pens[i].width=w;el.height=pens[i].height=h;redraw()}
@@ -587,7 +595,7 @@ $('level').oninput=e=>{
  resetInteraction();q=-1;value=+e.target.value;viewControls();sync();schedule()
 };
 $('level').onchange=()=>{if(staticView)move(stops[category()])};
-if(gap)$('level').onpointerup=$('level').onpointercancel=schedule;
+$('level').onpointerup=$('level').onpointercancel=schedule;
 function peek(yes){
  if(peeking===yes)return;
  if(yes){
@@ -816,7 +824,7 @@ views.forEach((el,i)=>{
    if(!drag||drag.ptr!==e.pointerId)return;
    const last=drag;drag=null;
    if(last.kind==='ink')return;
-   if(gap&&last.moved)schedule();
+   if(last.moved)schedule();
    const release=held;
    if(held){held=false;schedule()}
    if(cancel)return;

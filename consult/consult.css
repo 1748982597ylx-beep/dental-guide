@@ -104,9 +104,7 @@ body[data-case=front] .surface canvas:not(.ink){mask-image:linear-gradient(trans
 #notice{font-size:16px;font-weight:600;padding:8px 21px}
 #gesture i{color:var(--blue)}
 .double:not(.marked):not(.drawing) #gesture{display:none}
-.still.double:not(.marked):not(.drawing) #gesture{display:flex}
-[data-case=gap] .still.double:not(.marked):not(.drawing) #gesture{display:none}
-[data-case=gap] .workspace.internal:not(.double) #screens,[data-case=arch] .workspace:not(.double) #screens{padding-bottom:31px}
+.workspace.internal:not(.double) #screens,[data-case=arch] .workspace:not(.double) #screens{padding-bottom:31px}
 .toolbar{width:fit-content;max-width:calc(100% - 20px);margin:6px auto 17px;gap:5px;padding:5px}
 .toolbar .tools{gap:2px}
 .toolbar button,#still{min-height:38px;gap:6px;padding:0 clamp(9px,.9vw,17px);font-weight:540;border-radius:38px;font-size:15px}
@@ -377,7 +375,7 @@ dialog a{display:block;color:var(--blue);line-height:1.65;margin:10px 0}
  .workspace,.workspace.double{margin-top:16px;gap:16px}
  .gallery{border-radius:23px}
  .surface,.chosen .surface{height:min(63vw,32.5svh)}
- [data-case=gap] .workspace.internal:not(.double) #screens,[data-case=arch] .workspace:not(.double) #screens{padding-bottom:28px}
+ .workspace.internal:not(.double) #screens,[data-case=arch] .workspace:not(.double) #screens{padding-bottom:28px}
  .zooms{right:10px;bottom:10px;padding:2px}
  .zooms button{width:31px;height:31px}
  .zooms button i{width:17px;height:17px}
