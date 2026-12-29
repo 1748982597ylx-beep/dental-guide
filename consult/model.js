@@ -7,12 +7,12 @@ function consultationModel(T) {
   const top=original.attributes.position;
   const sourceColour=original.attributes.color;
   const shaded=(hex,k=1)=>C(hex).multiplyScalar(k);
-  const kept=mat(0xffffff,.315,0,{vertexColors:true,bumpMap:fine,bumpScale:.014,envMapIntensity:.77});
+  const kept=mat(0xffffff,.258,0,{vertexColors:true,bumpMap:fine,bumpScale:.024,envMapIntensity:.79});
   const working=mesh(tooth,original.clone(),kept);
   working.frustumCulled=false;
   const removable=group(tooth);
-  const cyan=mat(0x58c8cb,.205,.022,{envMapIntensity:.94});
-  const inner=mat(0x389da7,.362,.01,{envMapIntensity:.65});
+  const cyan=mat(0x26b9b6,.254,.014,{envMapIntensity:.83});
+  const inner=mat(0x218c90,.36,.01,{envMapIntensity:.59});
   cyan.onBeforeCompile=inner.onBeforeCompile=shader=>{
     shader.vertexShader='attribute float cutDepth;varying float margin;\n'+shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n margin = cutDepth;');
     shader.fragmentShader='varying float margin;\n'+shader.fragmentShader.replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\nif(margin < 0.008) discard;');
@@ -34,16 +34,16 @@ function consultationModel(T) {
       if(id!==4){
         // Inner contours share a longitudinal groove and retain cusps on
         // either side. The overlay extends over the weakened buccal cusps.
-        const r=id===0?1:id===1?1.095:1.175;
+        const r=id===0?.935:id===1?1.035:1.155;
         const X=(x+.29+.124*cos(1.88*z)-.068*sin(2.32*x))/(1.69*r);
         const Z=(z-.24)/(2.79*r);
         const a=atan2(X,Z);
-        const uneven=id===0?.05*sin(8*a+.2)+.034*cos(13*a):id===1?.022*sin(8*a):.005*sin(8*a);
+        const uneven=id===0?.04*sin(8*a+.2)+.028*cos(13*a):id===1?.018*sin(8*a):.005*sin(8*a);
         const edge=(abs(X)**2.48+abs(Z)**2.48)**(1/2.48)+uneven-.064*cos(5*a)-.05*cos(a*2);
         const interior=1-ease(edge,id===0?.43:.69,1);
         const mask=interior*ease(y,4.69,5.93);
         const damage=id===0;
-        const floor=damage?4.37+.12*cos(5*x)*sin(5.8*z)+.094*cos(7.6*z+x):id===1?4.16+.084*cos(2*x+z):4.04+.045*z*z;
+        const floor=damage?4.82+.075*cos(5*x)*sin(5.8*z)+.062*cos(7.6*z+x):id===1?4.59+.084*cos(2*x+z):4.45+.045*z*z;
         const inside=mix(y,min(y,floor),mask);
         let Y=inside;
         if(id===3){
@@ -57,13 +57,13 @@ function consultationModel(T) {
         p.setY(k,Y);
         d=hypot(Y-y,p.getX(k)-x);
         if(d>.0001){
-          const shadeCore=damage?shaded(0xb96a36,.95+.1*cos(z*7.4)*sin(x*9.25)):C(0xf6cc8c);
-          shade=white.clone().lerp(damage?C(0xd6934a):C(0xffdfad),ease(d,0,.32));
+          const shadeCore=damage?shaded(0xb9753e,.93+.16*cos(z*7.4)*sin(x*9.25)+.06*sin(15*x)):C(0xf0b55e);
+          shade=white.clone().lerp(damage?C(0xe19c53):C(0xffd698),ease(d,.02,.48));
           shade.lerp(shadeCore,ease(d,.275,1.7));
         }
       }else{
         d=hypot(p.getX(k)-x,p.getY(k)-y,p.getZ(k)-z);
-        shade=white.clone().lerp(C().fromBufferAttribute(c,k),ease(d,.001,.92));
+        shade=white.clone().lerp(C().fromBufferAttribute(c,k).lerp(C(0xf6b860),.35),ease(d,.001,.92));
       }
       c.setXYZ(k,shade.r,shade.g,shade.b);
       deviation[k]=d;
@@ -132,15 +132,18 @@ function consultationModel(T) {
     const w=Math.round(width),h=Math.round(height);
     const t=id?clamp(progress/100):0;
     const preparation=ease(t,0,.31);
-    const show=t>.326;
-    const insertion=ease(t,.635,1);
-    const rise=ease(t,.326,.57);
-    const lift=rise*(1-insertion);
+    // First open the field of view, then bring the custom piece in from
+    // above. Never show it seated before the patient sees the trial fit.
+    const show=t>(id===1?.345:.37);
+    const insertion=ease(t,.635,.968);
+    const lift=(1-insertion)*(1+1.15*(1-ease(t,.37,.626)));
+    const viewTime=id?clamp((state.framingProgress??progress)/100):0;
+    const framingLift=ease(viewTime,.313,.555)*(1-ease(viewTime,.76,1));
     const buildup=ease(t,.345,1);
     const naturalLook=naturalTone&&t>.994;
     morph(id,preparation);
     roots.visible=solo;
-    arch.visible=!solo;
+    arch.visible=!solo&&!thumbnail;
     for(let i=1;i<=4;i++){
       const item=options[i];
       item.o.visible=id===i&&show;
@@ -152,14 +155,15 @@ function consultationModel(T) {
       }
     }
     // In paired mode match the magnification and pose, independent of plan.
-    const framing=mix(lift,1,Number(held));
+    const framing=mix(framingLift,1,Number(held));
     const scaleLift=state.equal?framing:id===4?framing:(id===1?0:.58*framing);
     tooth.rotation.y=pi/2+yaw;
     const theta=clamp(pitch-(solo?.116:.469)*scaleLift,.035,1.515);
-    const interior=solo?(-2.11+6.37*scaleLift):(3.62+6.77*scaleLift);
+    const interior=thumbnail?3.42+(id===4?5.2:3.12)*lift:
+       solo?(-2.11+6.37*scaleLift):(4.5+5.48*scaleLift);
     const ratio=w/h;
-    const field=solo?max(26.73+12.01*scaleLift,16.52/ratio):
-        max(14.1+11.61*scaleLift,(thumbnail?12.73:16.85)/ratio);
+    const field=thumbnail?(id===1?13.9:id===4?17.2:15.48):
+        solo?max(26.73+12.01*scaleLift,16.52/ratio):max(15.72+10.6*scaleLift,17.85/ratio);
     const dist=field/.539/zoom;
     const look={eye:v(0,interior+dist*sin(theta),dist*cos(theta)),at:v(0,interior,0),angle:30.17,aperture:solo?0:.38,ev:1.22};
     K.draw(w,h,look,null);dst.drawImage(buffer,0,0,w,h);
@@ -167,10 +171,14 @@ function consultationModel(T) {
       const q=pos(obj,p);return [(q.x+1)*.5,(1-q.y)*.5];
     };
     const changed=options[id];
-    const materialPoint=show?mousePoint(changed.o,id===4?v(-2.2,4.68,.17):id===3?v(-2.31,6.13,.61):v(-.5,id===1?4.26+2.27*buildup:6.47,.23)):null;
-    const defect=mousePoint(tooth,v(-.19,6.58,0));
-    const zone=mousePoint(tooth,v(-3,4.82,1.01));
-    return {materialPoint,defect,zone};
+    const materialPoint=show?mousePoint(changed.o,id===4?v(-3.98,5.35,-1.12):id===3?v(-3.2,6.89,-.59):v(-.5,id===1?4.26+2.27*buildup:6.47,-.65)):null;
+    // Labels project with the same camera as the model. Keep their ends
+    // on the near edge of the cavity and the opposite, intact cusp.
+    const onTooth=(x,y,z)=>mousePoint(tooth,v(x,y,z));
+    return {materialPoint,defect:onTooth(.65,5.73,-.68),zone:onTooth(-2.85,4.79,1.29),
+      nearCusp:onTooth(-2.72,7.72,2.38),
+      prep:id===4?onTooth(-2.77,4.73,-1.02):onTooth(.53,4.96,-.56),
+      cover:onTooth(-2.83,5.39,-1.2),cusp:onTooth(2.56,7.82,2.1),neighbour:onTooth(-1.05,7.12,7.48)};
   }
   function dispose(){
     scene.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose()});
