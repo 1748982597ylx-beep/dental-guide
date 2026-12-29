@@ -2,23 +2,23 @@
 // Each family has one patient model. Only the treatment components change.
 // All views share the same camera, projection and before/after timeline.
 const startViews={
- gap:{yaw:-.105,pitch:.39,zoom:1},
+ gap:{yaw:-.122,pitch:.469,zoom:1},
  front:{yaw:-.16,pitch:.06,zoom:1},
  arch:{yaw:-.15,pitch:.66,zoom:1}
 };
 function restorationModel(T,family){
- const canvas=document.createElement('canvas'),K=theatre(T,canvas),A=dentalForms(K);
+ const canvas=document.createElement('canvas'),K=theatre(T,canvas),A=family==='gap'?null:dentalForms(K);
  const {scene,cam,renderer,v,C,cos,sin,pi,tau,abs,max,min,pow,sqrt,mix,clamp,ease,sgn,bell,
    add,group,scale,rot,mat,mesh,ball,rod,torus,tube,grid,lathe,curve,uv,surfaceTexture}=K;
- scene.remove(A.tooth);
+ if(A)scene.remove(A.tooth);
  const world=group(scene),porcelain=mat(0x28bdb6,.244,.01,{envMapIntensity:.74});
  const pearl=mat(0xfff1df,.25,0,{envMapIntensity:.79}),lining=mat(0x177e82,.44);
  const metal=mat(0xc6d6e1,.245,.74),dark=mat(0x516879,.34,.55),gold=mat(0xe4ad54,.253,.61);
  const pink=mat(0xf09597,.315,0,{envMapIntensity:.52});
  const highlight=mat(0xffbe51,.46,0,{transparent:true,opacity:.84,depthWrite:false,emissive:0x6b3f00});
- const gums=mat(0xffffff,.354,0,{vertexColors:true,bumpMap:A.fine,bumpScale:.083,envMapIntensity:.51});
+ const gums=mat(0xffffff,.354,0,{vertexColors:true,bumpMap:A?.fine||null,bumpScale:.083,envMapIntensity:.51});
  const bone=mat(0xf1ce9e,.68,0,{bumpMap:surfaceTexture(6,.94),bumpScale:.285,envMapIntensity:.45,emissive:0x482f1c});
- const shaded=mat(0xf3bb69,.41),teeth=[];
+ const teeth=[];
  function tint(m){teeth.push(m);return m}
  function tissue(y,t){return C(0xb44761).lerp(C(0xffa9a0),ease(y,-6.8,1.8)).multiplyScalar(.956+.03*sin(t*2.3)+.023*cos(6*t))}
  function fixture(parent,x,z,button=false){
@@ -101,114 +101,7 @@ function restorationModel(T,family){
      return {gap,part,points:!p?[gap,other]:show?[part,lift>.2?anchor:[15,3,17]]:k===1?[gap,other]:[over?[-13.6,1.5,15]:[-8,4,19],anchor]};
    };
  }
- function gap(){
-   const whole=group(world),section=group(world);
-   // A sculpted cross section shows roots on either side of the empty site.
-   function ridge(parent,cut){
-     const g=grid(parent,gums,96,170,(a,t)=>{
-       const x=(t-.5)*42,top=sgn(sin(a),.56),w=sgn(cos(a),.66),d=abs(x);
-       const crest=.02+.75*ease(d,.1,5.2)+1.12*bell((d-5.4)/1.71)+1.07*bell((d-14.2)/1.97);
-       const z=w*(5.64+.49*ease(d,4,10)+.25*cos(x*.63)+.11*sin(x*1.4+top)) * pow(clamp(min(t,1-t)*21),.32);
-     const y=-7.2+(7.19+crest*max(0,top))*top-.61*w*w+.12*sin(3*a+x);
-       return [x,y,cut?min(z,-.13):z,tissue(y,x+3*a)];
-     });
-     uv(g,96,170,1.62,2.92);
-   }
-   ridge(whole,false);ridge(section,true);
-   uv(grid(section,bone,208,54,(t,s)=>{
-     const x=(t-.5)*40.7,edge=abs(x/20.36);
-     return [x,-14.22+s*(12.95+.51*cos(x*.49+.6)+.15*sin(x*1.6))+.62*edge**6,-.042+.028*sin(9*x)*sin(s*33)];
-   },false),209,54,3,1.3);
-   const roots=group(world),neighbours=[];
-   const specs=[[-9.1,.69,.836],[10.45,.957,1]];
-   for(const [x,wide,deep] of specs){
-     const root=rot(group(roots,x,0,0),0,pi/2,0);
-     if(x>0)add(root,A.roots.clone(true));
-     else{
-       lathe(root,mat(0xffdfb5,.45),[[-13.2,.05],[-12.94,.58],[-11,1.36],[-7,2.53],[-2,3.63],[-.68,4.1]]);
-     }
-     scale(root,deep,1,wide);
-     const m=rot(group(world,x,0,0),0,pi/2,0);scale(m,deep,1,wide);
-     const original=x>0?mesh(m,A.original,A.ceramic):A.crown(m,2);
-     const stump=mesh(m,A.prepared,shaded);
-     neighbours.push({original,stump});
-   }
-   const post=fixture(world,0,0);
-   const rests=group(world),bond=group(world);
-   for(const [x,w,d] of specs){
-     tube(rests,highlight,[[x-Math.sign(x)*3*w,4.36,4.1*d],[x,3.62,5.18*d],[x+Math.sign(x)*3.54*w,2.55,4.32*d]],.392);
-   }
-   ball(bond,highlight,-9.08,3.63,-4.04,2.91,2.18,.51);
-   const options=[null,...Array.from({length:4},()=>group(world))];
-   const [_,single,bridge,partial,wing]=options;
-   function cap(parent,x,width,depth,kind){
-     const head=rot(group(parent,x,0,0),0,pi/2,0);
-     scale(head,depth,1,width);
-     const shell=A.original.clone(),pos=shell.attributes.position;
-     for(let i=0;i<pos.count;i++){
-       const y=pos.getY(i),k=1-ease(y,-1,3.8);
-       pos.setY(i,y+k*(kind==='bridge'?1.05:kind==='single'?.89:.08));
-       if(kind==='single'){
-         pos.setX(i,pos.getX(i)*(1-.255*k));pos.setZ(i,pos.getZ(i)*(1-.255*k));
-       }
-     }
-     shell.computeVertexNormals();
-     tint(mesh(head,shell,porcelain));
-     if(kind==='bridge')tint(ball(head,porcelain,0,.84,0,4.05,.93,4.09));
-     else{
-       const ring=kind==='single'?2.65:4.32;
-       lathe(head,lining,[[.32,ring],[.47,ring*.9],[4.62,ring*.66],[4.7,0]]);
-     }
-   }
-   cap(single,0,.992,1,'single');cap(bridge,0,.989,1,'bridge');cap(wing,0,.992,1,'bridge');
-   for(const [x,width,depth] of specs){
-     cap(bridge,x,width*1.037,depth*1.04,'crown');
-     tint(ball(bridge,porcelain,Math.sign(x)*5.26,4.46,0,1.82,1.58,2.48));
-   }
-   // A saddle, rests, curved clasp tips and a lingual connector. Only the
-   // segment adjacent to the missing tooth is shown in this local view.
-   tint(scale(rot(mesh(partial,A.original,porcelain,0,.67,0),0,pi/2,0),.92,.914,.968));
-   ball(partial,pink,0,.56,0,5.46,1.41,5.21);
-   tube(partial,metal,[[-16,-1.56,-6.5],[-8,-1.82,-6.3],[0,-1.69,-6.07],[9,-1.68,-6.52],[17,-1.45,-6.63]],.57);
-   for(const [x,w,d] of specs){
-     const side=Math.sign(x);
-     const arm=[[0,-1.72,-6.14],[2.5,.7,-4.9],[4.67,2.69,-3.28],[5.16,4.75,-1.12],
-      [5.26,5.47,1.2],[6.44,4.51,3.55*d],[abs(x)-.86,3.75,5.23*d],[abs(x)+2.03*w,2.86,4.88*d],[abs(x)+3.77*w,2.3,3.95*d]].map(([x,y,z])=>[x*side,y,z]);
-     tube(partial,metal,arm,.347,58);
-     ball(partial,metal,...arm.at(-1),.349);
-     tube(partial,metal,[[5.09*side,5.1,.17],[6*side,6.33,.34],[7.13*side,6.45,.12]],.427);
-     ball(partial,metal,7.12*side,6.4,.12,.82,.44,.78);
-   }
-   // One wing on the inner surface of the abutment. Rotate to inspect it.
-   grid(wing,metal,62,27,(a,t)=>{
-     const x=3.01*cos(a)*sin(pi*t),y=2.14*sin(a)*sin(pi*t);
-     return [-9.1+x,3.71+y,-4.325+.068*x*x+.048*y*y+.29*cos(pi*t)];
-   });
-   tube(wing,metal,[[-7.86,3.84,-3.8],[-5.16,4.26,-3.09],[-3.1,4.25,-2.04]],.72);
-   return (o,p,lift,show)=>{
-     const k=o.id,prep=k===2?p:0;
-     rests.visible=k===3&&p>0&&!show;bond.visible=k===4&&p>0&&!show;
-     const cut=o.solo;
-     whole.visible=!cut;section.visible=cut;
-     for(const {original,stump} of neighbours){
-       original.visible=prep<.995;stump.visible=prep>.005;
-       scale(original,(original.isGroup?1.184:1)*(1-.275*prep),1-.28*prep,(original.isGroup?1.44:1)*(1-.249*prep));
-     }
-     post.visible=k===1&&p>0;post.scale.y=p;
-     const up=lift*10.38;
-     for(let i=1;i<options.length;i++){
-       options[i].visible=show&&i===k;
-       options[i].position.y=up;
-     }
-     const gap=[0,.08,0],adj=[10.21,5.31,4.53],part=[-1.54,5.44+up,4.57];
-     const second=[null,cut?[0,-4.9,1.92]:adj,[10,4.41,3.7],[10.03,3.25+up,5.21],[-8.73,3.73+up,-4.27]];
-     const points=!p?[gap,adj]:!show?
-       [null,[cut?[0,-5.55,1.81]:[0,3.62,1.64],adj],[[-9.1,4.63,2.64],[10.45,4.55,3.52]],
-         [gap,adj],[gap,[-8.83,3.62,-4.08]]][k]:[part,second[k]];
-     return {gap,points,part};
-   };
- }
-
+ function gap(){return singleToothSite(K,world,fixture)}
  function front(){
    add(scene,new T.DirectionalLight(0xfff4e9,1.22),4,-17,44);
    const enamel=A.ceramic,incisor=group(world),resin=group(world),veneer=group(world),crown=group(world);
@@ -301,10 +194,12 @@ function restorationModel(T,family){
    const angle=anterior?o.pitch-.11*facing:clamp(o.pitch-(full?.152:.17)*rise,.07,1.497);
    const internals=o.solo&&!anterior;
    const y=full?(internals?-2.1:-1.48)+4.9*rise:anterior?-4.31-5.31*rise:(internals?-1.87:1.19)+4.82*rise;
-   const height=full?41+7*rise:anterior?19.92+12.72*rise:(internals?29.72:22.85)+10.68*rise;
-   const width=full?41.8:anterior?17.79:o.equal?34.88:30.41;
+   const height=full?41+7*rise:anterior?19.92+12.72*rise:(internals?29.5:22.85)+9.74*rise;
+   const width=full?41.8:anterior?17.79:o.equal?40.21:31.8;
    const span=o.thumbnail?(full?39:anterior?14.3:o.id===1?23.2:31):max(height,width/(w/h));
-   const dist=span/.539/o.zoom;
+   // Keep the lower edge in frame as the cutaway turns toward the viewer.
+   const side=family==='gap'&&internals?ease(abs(sin(o.yaw)),.19,.91):0;
+   const dist=span*(1+.129*side)/.539/o.zoom;
    const at=v(0,y,full?-.74:0);
    const eye=at.clone().add(v(0,dist*sin(angle),dist*cos(angle)));
    K.draw(w,h,{eye,at,angle:30.17,aperture:.265,ev:1.21});

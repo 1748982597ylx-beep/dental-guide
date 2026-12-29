@@ -332,8 +332,9 @@ function sync(){
  }
  if(marking||strokes.length)hint=marking?'在图上圈出想讨论的地方':'点圈画可继续标记';
  text($('hint'),hint);
- $('syncHint').hidden=staticView;
- if(pair)text($('syncCopy'),shade?'牙色仅作示意':triple?'同步旋转 · 点名称单独看':'拖动任一模型，同步旋转');
+ $('syncHint').hidden=staticView&&!gap;
+ $('syncHint').querySelector('i').hidden=staticView;
+ if(pair)text($('syncCopy'),shade?'牙色仅作示意':staticView?'点下方步骤切换画面':triple?'同步旋转 · 点名称单独看':'拖动任一模型，同步旋转');
  $('gesture').querySelector('i').hidden=chosen()||marking||staticView;
  for(let j=0;j<planes();j++){
    const x=pair?ids[j]:id;
@@ -351,14 +352,15 @@ function paintBackup(canvas,i){
  if(!im.naturalWidth)return;
  const c=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
  const s=Math.min(w/im.width,h/im.height);
- c.fillStyle='#e3f0f2';c.fillRect(0,0,w,h);
+ if(gap)c.clearRect(0,0,w,h);
+ else{c.fillStyle='#e3f0f2';c.fillRect(0,0,w,h)}
  c.drawImage(im,(w-im.width*s)/2,(h-im.height*s)/2,im.width*s,im.height*s);
 }
 function useFallback(){
  if(staticView)return;
  if(detail&&!window.framesByCase){
    const script=document.createElement('script');
-   script.src='frames.js?v=10';script.onload=schedule;
+   script.src='frames.js?v=13';script.onload=schedule;
    script.onerror=()=>text($('still'),'图片加载失败，请刷新');document.head.append(script);
  }
  staticView=true;solo=false;held=false;marking=false;closeup=-1;
@@ -366,13 +368,17 @@ function useFallback(){
  if(goal!==null)value=goal;
  stop();updateUi();
 }
+// Spend the extra pixels on the still frame that the patient studies.
 function schedule(){if(!frame)frame=requestAnimationFrame(render)}
 function render(){
  frame=0;
+ const moving=gap&&!staticView&&(anim||cameraFrame||drag?.moved||$('level').matches(':active'));
  for(let i=0;i<planes();i++){
    const el=views[i],r=el.getBoundingClientRect(),p=pair?ids[i]:id;
    if(!r.width||!r.height)continue;
-   const s=Math.min(2,Math.max(1.35,devicePixelRatio||1),1550/r.width);
+   const s=moving?Math.min(1.25,820/r.width):
+     gap&&!staticView?Math.min(2.6,Math.max(2,devicePixelRatio||1),1440/r.width):
+     Math.min(2,Math.max(1.35,devicePixelRatio||1),1550/r.width);
    const w=Math.round(r.width*s),h=Math.round(r.height*s);
    if(w!==el.width||h!==el.height){el.width=pens[i].width=w;el.height=pens[i].height=h;redraw()}
    if(staticView){paintBackup(el,p);continue}
@@ -581,6 +587,7 @@ $('level').oninput=e=>{
  resetInteraction();q=-1;value=+e.target.value;viewControls();sync();schedule()
 };
 $('level').onchange=()=>{if(staticView)move(stops[category()])};
+if(gap)$('level').onpointerup=$('level').onpointercancel=schedule;
 function peek(yes){
  if(peeking===yes)return;
  if(yes){
@@ -809,6 +816,7 @@ views.forEach((el,i)=>{
    if(!drag||drag.ptr!==e.pointerId)return;
    const last=drag;drag=null;
    if(last.kind==='ink')return;
+   if(gap&&last.moved)schedule();
    const release=held;
    if(held){held=false;schedule()}
    if(cancel)return;
