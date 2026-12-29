@@ -28,7 +28,7 @@ all('[data-svg]').forEach(el=>el.innerHTML=svg(el.dataset.svg));
 const text=(el,t)=>{if(el.textContent!==t)el.textContent=t};
 const name=(id,t)=>text($(id).querySelector('span'),t);
 const pressed=(el,yes)=>el.setAttribute('aria-pressed',String(!!yes));
-const choices=[
+const posteriorChoices=[
  {name:'这颗后牙',answers:[
    '先看坏到哪里，再看哪些牙尖需要保护。只补缺口和把四周包起来，需要修整的范围不同。图里不能量出您要磨多少。',
    '如果您现在会自己痛、碰冷热痛，或一咬就痛，请先告诉我。我们会检查牙神经和周围的牙，再讨论怎么让您舒服些。',
@@ -71,18 +71,18 @@ const choices=[
   point:'保留牙根和部分牙体，外面套上牙冠',question:'哪些牙壁已经薄了？局部覆盖能不能保护这些地方？',
   guide:'您看，牙冠像一顶帽子。它套住上面和四周，下面的牙根还留着。'}
 ];
-const base=['只补缺口|就够了吗？','您看，中间棕色的地方是缺口。两旁凸起来的地方叫牙尖，咬东西时会受力。能不能直接补，要看它们还结不结实。'];
-const opening=[
+const posteriorBase=['只补缺口|就够了吗？','您看，中间棕色的地方是缺口。两旁凸起来的地方叫牙尖，咬东西时会受力。能不能直接补，要看它们还结不结实。'];
+const posteriorOpening=[
  ['缺口有多深，|怎么看？','棕色标出这个例子里缺了一块的地方。只看表面，没法知道里面坏了多深。我们还要检查周围的牙壁和牙神经。'],
  ['牙尖为什么|重要？','咬东西时，牙尖要承受压力。如果缺口旁的牙尖已经很薄，就算把洞填满，这一侧仍可能裂。我们可以看看怎样把它盖住。']
 ];
-const questions=[
+const posteriorQuestions=[
  ['要磨多少？','tooth','要磨掉|多少牙？'],
  ['会不会疼？','care','治疗时|会疼吗？'],
  ['要来几次？','time','要来|几次？'],
  ['有什么风险？','guard','需要注意|什么风险？']
 ];
-const compareData={
+const posteriorCompareData={
  12:['两种都填在中间。这颗牙直接补时主要清理缺口，做嵌体还要把缺口修整得能放进定做的那一块。','树脂直接在嘴里填，嵌体在嘴外做好再粘进去。两种都没有盖住牙尖。','都保留了两侧的牙尖。如果牙尖已经很薄，这两种办法都可能保护不够。'],
  13:['直接补主要清理缺口。做这个高嵌体时，还把靠近我们的牙尖磨低了一些，给材料留位置。','看蓝绿色的边缘。树脂填在缺口里，这个高嵌体还盖住了一侧牙尖。','关键是缺口旁的牙尖还能不能受力。如果已经很薄，只补中间可能还会裂。'],
  14:['直接补主要修整缺口，牙冠需要把上面和四周都磨小一些。两种方法在图里都保留了牙根。','直接补填在中间，全瓷冠包到四周。能不能少磨一些，要看还剩多少结实的牙壁。','只补缺口可能无法保护薄弱的牙壁。全瓷冠覆盖范围大，代价是要磨去更多牙体。'],
@@ -90,13 +90,20 @@ const compareData={
  24:['做嵌体时，两侧牙尖都保留。做全瓷冠时，上面和四周都要修整，通常要磨掉更多牙体。','嵌体粘在缺口里，全瓷冠套在外面。要不要包住四周，要看还剩多少结实的牙壁。','嵌体不覆盖薄弱牙尖。全瓷冠保护的范围更大，也要磨掉更多牙体。磨去的部分不能再长回来。'],
  34:['这个高嵌体只把一侧牙尖磨低，另一侧还在。全瓷冠连四周也要修整，通常要多磨一些。','高嵌体盖住一侧牙尖，全瓷冠包到四周。关键是没盖住的那些牙壁，能不能继续受力。','高嵌体需要剩下的牙壁能支撑。全瓷冠包得更广，也要磨掉更多牙体。两种修复都可能松脱或崩裂。']
 };
-const ctrl=$('workspace'),views=[$('mainView'),$('otherView')],pens=all('.ink');
-const stops=[0,31,63,100],keys=['原来的牙','修整后','修补过程','修好后'];
+const path=(location.hash.slice(1)||document.body.dataset.start||'tooth').split('/');
+const family=Object.keys(consultCases).find(k=>k===path[0]||consultCases[k].plans.some(p=>p.key===path[0]))||'tooth';
+const detail=consultCases[family],gap=family==='gap',front=family==='front';
+const choices=detail?.choices||posteriorChoices,base=detail?.base||posteriorBase;
+const questions=detail?.questions||posteriorQuestions,opening=detail?.opening||posteriorOpening;
+const compareData=detail?.comparisons||posteriorCompareData;
+const ctrl=$('workspace'),views=[$('mainView'),$('otherView'),$('thirdView')],pens=all('.ink');
+const stops=[0,31,63,100],keys=detail?.keys||['原来的牙','修整后','修补过程','修好后'];
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),prefers=matchMedia('(prefers-reduced-motion: reduce)');
 const byIndex=n=>String(n).padStart(5,'0');
-const src=n=>window.chairViews?.[n]||'views/'+byIndex(n)+'.webp?v=8';
+const src=n=>detail?(n>=100?window.cardsByCase:window.framesByCase)?.[family]?.[n]:window.chairViews?.[n]||'views/'+byIndex(n)+'.webp?v=8';
 const fallbackCache=new Map();
-let model,staticView=false,pair=false,id=0,ids=[3,4],q=-1,value=0,natural=false,solo=false;
+const defaultIds=()=>detail?[1,2]:[3,4];
+let model,staticView=false,pair=false,triple=false,id=0,ids=defaultIds(),q=-1,value=0,natural=false,solo=false;
 let pose,marking=false,strokes=[],drag=null,frame=0,anim=0,anchors=[],held=false;
 let lastFrame='',pinned=false,closeup=-1,peeking=false,cameraFrame=0,goal=null,returnTo=null;
 const current=()=>pair?ids[0]:id;
@@ -104,6 +111,43 @@ const category=()=>value<16?0:value<43?1:value<91?2:3;
 const chosen=()=>!!(pair||id);
 const stageButtons=all('[data-level]');
 const pins=[$('spot'),$('cusp')],markers=document.querySelector('.markers'),leaders=all('.leaders g');
+const isResin=i=>i===1&&(!detail||front);
+const planes=()=>triple?3:pair?2:1;
+const beforeText=detail&&!front?'按住看缺牙':'按住看原牙';
+const activePlans=()=>pair?ids:[id];
+const compareKey=()=>[...ids].sort().join('');
+const summaries=()=>compareData[compareKey()];
+const defaultPose=()=>detail?{...startViews[family]}:{yaw:-.122,pitch:.855,zoom:1};
+const compareLink=document.querySelector('.toSite');
+document.body.dataset.case=family;
+document.title=(detail?.name||'后牙缺损')+' · 修复方案互动演示 · 齿说';
+all('#cases a').forEach(a=>{
+ if(a.hash==='#'+family)a.setAttribute('aria-current','page');
+});
+window.addEventListener('hashchange',()=>location.reload());
+if(detail){
+ const help=$('help'),content=all('#help p');
+ text(content[0],detail.info);
+ text(content[1],'蓝绿色标出新加的材料，金色提示修整处、接触处或连接件。分开画面只解释结构，固定的修复体请勿自行拆卸。图中简化了检查、临时保护、愈合和调整等过程，不能测量尺寸、数量或预测效果。');
+ text(content[2],'拖动可旋转，点标注可看细节。用滑杆前后对照，圈画会在改变视角或步骤时清除。重新开始会回到本组起点。演示不记录患者资料。');
+ all('#help a').forEach(a=>a.remove());
+ for(const [label,url] of detail.references){
+   const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noreferrer';a.textContent=label;help.append(a);
+ }
+ text(document.querySelector('footer span'),detail.footer);
+ name('before',beforeText);$('before').title=beforeText+'，松开恢复';
+ if(compareLink)compareLink.href='../index.html#compare/'+detail.site;
+ $('plans').classList.toggle('three-plans',choices.length===4);
+ $('plans').setAttribute('aria-label','选择修复方案');
+ stageButtons.forEach((b,i)=>text(b,keys[i]));
+}
+function route(){
+ const segments=triple?'gap/all':pair?family+'/'+ids.map(i=>choices[i].key).join('/'):id?choices[id].key:family;
+ const url='#'+segments;
+ if(location.hash!==url&&!(url==='#tooth'&&!location.hash)){
+   try{history.replaceState(null,'',url)}catch{}
+ }
+}
 const planButtons=choices.slice(1).map((item,n)=>{
  const i=n+1,btn=document.createElement('button');
  btn.innerHTML='<img src="'+src(100+i)+'" alt=""><span><b>'+item.name+'</b><small>'+item.tag+'</small></span><i class="check" data-svg="check">'+svg('check')+'</i>';
@@ -121,9 +165,43 @@ stageButtons.forEach(b=>{
  b.style.left=b.dataset.level+'%';
  b.onclick=()=>stage(+b.dataset.level);
 });
+function caseStory(c,s){
+ const compare=pair?summaries():null;
+ if(pair){
+   const list=ids.map(i=>choices[i]);
+   const highlights=front?'看蓝绿色标出的位置。正面看起来相似，覆盖到背面的范围可能不同。':'戴好后外观可能很像。点「看范围」，再对照支撑位置和日常清洁。';
+   const answer=q<0?'':triple?detail.tripleAnswers[q]:q===0?compare[0]:list.map(a=>a.name+'，'+a.answers[q]).join(' ');
+   const intro=(triple?'三个画面都是':'两边展示的是')+detail.target+'。'+(front?'先看这颗牙的缺角。':'向右拖动滑杆，看看新牙靠什么支撑。');
+   const content=[intro,compare[0],compare[1],natural?highlights:compare[2]];
+   text($('diffTitle'),q>=0?questions[q][0]:detail.compareTitles[s]);
+   text($('takeaway'),q>=0?answer:content[s]);
+   name('bothNext',s===1?'比较戴好后':detail.compareAction);
+   if(front&&s===1)name('bothNext','比较修好后');
+   return;
+ }
+ const focused=closeup>=0,edit=q>=0||focused;
+ let [title,desc]=q>=0?[questions[q][2],c.answers[q]]:focused?opening[closeup]:id?c.steps[s]:base;
+ if(natural&&s===3&&q<0){
+   title='换成牙色，|外形怎样？';
+   desc='这里的牙色只帮助您看整体外形。'+(front?'比色时要和旁边的真牙一起看。':'外观看着相近，支撑和清洁的方法可能不同。')+'点「看范围」可以再看哪些部分是新加的。';
+ }
+ text($('topic'),q>=0?(id?c.name+' · ':'')+'您关心的问题':focused?'看局部':id?c.name+' · '+keys[s]:detail.topic);
+ $('return').hidden=!edit;
+ const [first,last]=title.split('|');
+ if($('title').textContent!==first+last)$('title').innerHTML=first+'<em>'+last+'</em>';
+ text($('intro'),desc);
+ $('prev').hidden=(!id||!s)&&!edit;
+ const action=id?[front?'看看要修整哪里':'看看靠什么支撑','下一步 · '+c.action,front?'看修好后的样子':'看戴好后的样子','和另一种方案比较'][s]:detail.cta;
+ name('next',q>=0?'回到刚才的讲解':action);
+ text($('picker').querySelector('h2'),id?'换一种方案看看':'试一试不同方案');
+ text($('picker').querySelector('.sub span'),detail.target);
+ $('quickThree').hidden=!gap||!id;
+ $('picker').querySelector('.sub span').hidden=gap&&!!id;
+}
 function story(){
  const c=choices[id],s=goal===null?category():stops.indexOf(goal);
  queries.forEach((b,i)=>pressed(b,i===q));
+ if(detail)return caseStory(c,s);
  if(pair){
    const data=compareData[[...ids].sort().join('')];
    const visits=ids.includes(1)?'直接补牙通常一次能完成。另一种要定做，常分两次，有些可以当天完成。另外的治疗会影响次数。':'两种都需要定做。一般先修整、记录外形并临时保护，再试戴、粘好。有些制作方式可以当天完成。';
@@ -159,6 +237,14 @@ function story(){
  text($('picker').querySelector('.sub span'),id?'同一颗示例牙':'点选修复方式');
 }
 function updateUi(){
+ route();
+ ctrl.classList.toggle('triple',triple);$('third').hidden=!triple;
+ $('triple').hidden=!gap||!pair;
+ name('triple',triple?'两两比较':'三种同看');
+ for(const side of ['left','right']){
+   const select=$(side),btn=$(side+'Single');
+   select.parentElement.hidden=triple;btn.hidden=!triple;
+ }
  ctrl.classList.toggle('double',pair);ctrl.classList.toggle('chosen',chosen());
  $('single').hidden=pair;$('second').hidden=$('both').hidden=$('first').querySelector('.selectrow').hidden=!pair;
  $('scrubber').hidden=!chosen();pressed($('pair'),pair);name('pair',pair?'看单个方案':'并排比较');
@@ -167,7 +253,7 @@ function updateUi(){
    $('left').value=ids[0];$('right').value=ids[1];
    text($('leftNote'),choices[ids[0]].brief);text($('rightNote'),choices[ids[1]].brief);
  }
- text(stageButtons[2],pair?'看修补':id?choices[id].action:'修补中');
+ text(stageButtons[2],pair?keys[2]:id?choices[id].action:keys[2]);
  lastFrame='';viewControls();sync();schedule();
 }
 function viewControls(){
@@ -178,15 +264,15 @@ function viewControls(){
  $('colour').hidden=$('before').hidden=marking||!chosen();
  $('overview').hidden=marking||staticView||pair||closeup<0;
  document.querySelector('.zooms').hidden=staticView||marking;
- pressed($('one'),solo);name('one',solo?'看邻牙':'看牙根');
- const fromTop=pose.pitch>1.2;
- pressed($('top'),fromTop);name('top',fromTop?'从侧看':'从上看');
+ pressed($('one'),solo);name('one',detail?(front?(solo?'看正面':'看背面'):solo?'看牙龈':'看内部'):solo?'看邻牙':'看牙根');
+ const fromTop=Math.abs(pose.pitch)>1.2;
+ pressed($('top'),fromTop);name('top',fromTop?'从侧看':front?'看切端':'从上看');
  $('up').disabled=pose.zoom>=1.73;$('less').disabled=pose.zoom<=.8;
 }
 function sync(){
  if(q<0)returnTo=null;
  const bucket=category(),shade=natural&&value>=99.5;
- const key=[pair,id,ids,bucket,shade,marking,staticView,value>33,value>96,q,closeup,goal,natural,pinned,solo,peeking,!!strokes.length].join('/');
+ const key=[pair,triple,id,ids,bucket,shade,marking,staticView,value>33,value>96,q,closeup,goal,natural,pinned,solo,peeking,!!strokes.length].join('/');
  $('level').value=Math.round(value);
  $('level').setAttribute('aria-valuetext',keys[bucket]);
  $('trackfill').style.setProperty('--p',value+'%');
@@ -205,17 +291,30 @@ function sync(){
    else hint='向下拖动蓝绿色的部分';
  }
  if(staticView)hint=chosen()?(bucket>=2&&!shade?'蓝绿色是补上的部分':'点下方步骤切换画面'):'点选方案，查看修补范围';
+ if(detail){
+   hint=staticView?'点下方步骤切换画面':pair?'拖动一侧，同步旋转':closeup>=0?'点返回全景继续讲解':pinned?'拖动旋转，点复位回到正面':'拖动旋转，点标注看细节';
+   if(!chosen()&&staticView)hint='点选方案，查看分步示意';
+   if(chosen()&&!pair&&!staticView){
+     if(bucket===1)hint=gap?['',solo?'剖面示意 · 看中间的人工牙根':'点看内部，查看人工牙根','金色是修整后的真牙','金色提示卡环接触处','金色提示翼板粘接处'][id]:
+       front?(id===1?'金色标出缺角边缘':'金色提示修整范围'):id===1?'金色标出底托接触处':'种植体数量仅作示意';
+     if(bucket===2)hint=isResin(id)?'拖动滑杆，补上缺角':'点蓝绿色部分，查看戴好后';
+     if(bucket===3)hint=shade?'牙色仅作示意':'蓝绿色是新加的部分';
+   }
+   if(pair&&triple&&!staticView)hint='同步旋转 · 点名称看单个方案';
+   if(pair&&shade)hint='牙色仅作示意';
+ }
  if(marking||strokes.length)hint=marking?'在图上圈出想讨论的地方':'点圈画可继续标记';
  text($('hint'),hint);
  $('gesture').querySelector('i').hidden=chosen()||marking||staticView;
- for(let j=0;j<(pair?2:1);j++){
+ for(let j=0;j<planes();j++){
    const x=pair?ids[j]:id;
-   views[j].setAttribute('aria-label',(x?choices[x].name+'，'+keys[peeking?0:bucket]:'中间后牙有缺损')+(staticView?'示意图':'。用方向键或拖动旋转模型。'));
+   views[j].setAttribute('aria-label',(x?choices[x].name+'，'+keys[peeking?0:bucket]:detail?.start||'中间后牙有缺损')+(staticView?'示意图':'。用方向键或拖动旋转模型。'));
  }
  story();
 }
 function paintBackup(canvas,i){
  const n=peeking||!category()?0:i*10+(category()===1?1:category()===2?2:natural?4:3);
+ if(!src(n))return;
  if(!fallbackCache.has(n)){
    const im=new Image();im.onload=schedule;im.src=src(n);fallbackCache.set(n,im);
  }
@@ -228,6 +327,11 @@ function paintBackup(canvas,i){
 }
 function useFallback(){
  if(staticView)return;
+ if(detail&&!window.framesByCase){
+   const script=document.createElement('script');
+   script.src='frames.js?v=10';script.onload=schedule;
+   script.onerror=()=>text($('still'),'图片加载失败，请刷新');document.head.append(script);
+ }
  staticView=true;solo=false;held=false;marking=false;closeup=-1;
  $('top').disabled=$('one').disabled=true;
  if(goal!==null)value=goal;
@@ -236,7 +340,7 @@ function useFallback(){
 function schedule(){if(!frame)frame=requestAnimationFrame(render)}
 function render(){
  frame=0;
- for(let i=0;i<(pair?2:1);i++){
+ for(let i=0;i<planes();i++){
    const el=views[i],r=el.getBoundingClientRect(),p=pair?ids[i]:id;
    if(!r.width||!r.height)continue;
    const s=Math.min(2,Math.max(1.35,devicePixelRatio||1),1550/r.width);
@@ -244,21 +348,22 @@ function render(){
    if(w!==el.width||h!==el.height){el.width=pens[i].width=w;el.height=pens[i].height=h;redraw()}
    if(staticView){paintBackup(el,p);continue}
    try{
-     anchors[i]=model.render(el.getContext('2d',{alpha:false}),w,h,{...pose,id:p,progress:peeking?0:value,framingProgress:value,naturalTone:natural,solo,equal:pair,held});
+     anchors[i]=model.render(el.getContext('2d',{alpha:false}),w,h,{...pose,id:p,progress:peeking?0:value,framingProgress:value,naturalTone:natural,solo,equal:pair,compareFacing:front&&ids.includes(2),held});
    }catch(e){console.warn('三维显示暂不可用',e);useFallback();return}
  }
  placePin();
 }
 function placePin(){
  const s=category(),a=anchors[0],w=views[0].clientWidth,h=views[0].clientHeight;
- const show=!pair&&!staticView&&!marking&&!strokes.length&&!solo&&(!pinned||closeup>=0)&&a&&w>0&&!natural&&
+ const show=!pair&&!staticView&&!marking&&!strokes.length&&(!solo||gap)&&(!pinned||closeup>=0)&&a&&w>0&&!natural&&
    (value<1||Math.abs(value-31)<1||Math.abs(value-63)<1||value>99);
  markers.hidden=!show;
  if(!show)return;
- const labels=s===0?['牙齿缺口','受力的牙尖']:
+ const labels=gap&&id===1&&!solo&&s?[s===1?'连接件':'牙冠','邻牙保留']:
+    detail?(s===0?detail.firstPins:choices[id].pins[s-1]):s===0?['牙齿缺口','受力的牙尖']:
    s===1?(id===4?['修整后的牙体','邻牙未修整']:['修整的地方','保留的牙尖']):
    s===2&&id!==1?[choices[id].name,id===4?'下方的牙体':'原来的牙']:[id===1?'填入的树脂':choices[id].name,id===4?'旁边的牙':'自己的牙'];
- const points=s===0?[a.defect,a.nearCusp]:s===1?[id===3?a.cover:a.prep,id===4?a.neighbour:a.cusp]:
+ const points=detail?a.points:s===0?[a.defect,a.nearCusp]:s===1?[id===3?a.cover:a.prep,id===4?a.neighbour:a.cusp]:
     [a.materialPoint,s===2&&id!==1?a.zone:id===4?a.neighbour:a.cusp];
  const small=w<480,margin=small?10:Math.max(18,w*.057);
  pins.forEach((pin,i)=>{
@@ -271,9 +376,9 @@ function placePin(){
     const tone=i?'#196e72':s<2?'#b76223':'#00776f';
     pin.style.setProperty('--tag',tone);g.style.color=tone;
     const x=pt[0]*w,y=pt[1]*h,bw=pin.offsetWidth,bh=pin.offsetHeight;
-    const high=s===2&&id!==1;
+    const high=s===2&&!isResin(id);
     const left=i?w-bw-margin:margin;
-    const top=high?(i?h*.54:h*.13):(i?h*.118:h*.073);
+    const top=detail?(i&&high?h*.59:h*(i?.109:.065)):high?(i?h*.54:h*.13):(i?h*.118:h*.073);
     pin.style.left=left+'px';pin.style.top=top+'px';
     const tx=left+(i?6:bw-6),ty=top+bh*.5;
     const dx=tx+(x-tx)*.33;
@@ -315,7 +420,7 @@ function move(to,colour=false,from=value,release=false){
  anim=requestAnimationFrame(advance);
 }
 function initialPose(){
- pose={yaw:-.122,pitch:.855,zoom:1};pinned=false;closeup=-1;
+ pose=defaultPose();pinned=false;closeup=-1;
 }
 function align(){
  const viewer=ctrl.querySelector('.viewer');
@@ -323,37 +428,68 @@ function align(){
 }
 function stage(level){
  q=-1;
- if(closeup>=0||(!solo&&(pose.zoom>1.1||pose.pitch>1.19||pose.pitch<.48)))initialPose();
+ if(gap&&natural&&level<100&&!staticView){initialPose();solo=!activePlans().includes(4);if(!solo)pose.yaw=Math.PI-.19}
+ if(closeup>=0||(!detail&&!solo&&(pose.zoom>1.1||pose.pitch>1.19||pose.pitch<.48)))initialPose();
  viewControls();move(level);
 }
 function choose(n){
- const first=!id,priorStep=category();
- const target=q===0?31:!first&&priorStep>0?stops[priorStep]:31;
+ const first=!id,priorStep=goal??stops[category()];
+ const target=q===0||first?31:detail?priorStep:priorStep||31;
  const shade=natural&&target===100;
  resetInteraction();id=n;pair=false;
  if(first)returnTo=null;
- if(first||pose.zoom>1.1||(!solo&&(pose.pitch>1.18||pose.pitch<.51))){initialPose();solo=false}
+ if(first||(!detail&&(pose.zoom>1.1||(!solo&&(pose.pitch>1.18||pose.pitch<.51))))){initialPose();solo=false}
+ if(gap&&!pinned){solo=n!==4&&!staticView&&!shade;pose.yaw=n===4?Math.PI-.19:startViews.gap.yaw}
  if(!first)value=target;
  updateUi();move(target,shade);align();
 }
-function changePair(side,num){
+function settle(){
+ if(goal!==null)value=goal;
  const shade=natural;
- resetInteraction();
+ resetInteraction();natural=shade;
+}
+function changePair(side,num){
+ settle();
  if(ids[1-side]===num)ids[1-side]=ids[side];
- ids[side]=num;natural=shade;
+ ids[side]=num;
+ if(gap&&!pinned)pose.yaw=ids.includes(4)?Math.PI-.19:startViews.gap.yaw;
  updateUi();
 }
 function togglePair(){
+ if(pair){openOne(ids[0]);return}
  const prepFocus=q===0||current()&&category()===1;
  const showCusp=!id&&closeup===1;
- resetInteraction();q=-1;
- if(!pair){
+ settle();q=-1;
+ if(detail){
+   if(id)ids=[id,ids.find(i=>i!==id)||1];
+   value=id?value:63;
+ }else{
    if(showCusp)ids=[1,3];
    else if(id)ids=[id,ids.includes(id)?ids.find(x=>x!==id):[0,2,3,4,3][id]];
-   if(ids[0]===ids[1])ids[1]=ids[0]===4?3:4;
-   pair=true;value=prepFocus?31:100;initialPose();solo=false;
- }else{id=ids[0];pair=false}
+   value=prepFocus?31:100;natural=false;
+ }
+ pair=true;initialPose();solo=gap&&!staticView&&!natural;
+ if(gap&&ids.includes(4))pose.yaw=Math.PI-.19;
  updateUi();align();
+}
+function openOne(n){
+ settle();q=-1;id=n;triple=false;pair=false;ids=[n,ids.find(i=>i!==n)||1];
+ if(gap&&!pinned){pose.yaw=n===4?Math.PI-.19:startViews.gap.yaw;solo=n!==4&&!staticView&&!natural}
+ updateUi();align();
+}
+function showThree(){
+ settle();q=-1;
+ if(!pair&&!id){initialPose();value=63;solo=!staticView}
+ if(!triple&&(pair?ids.includes(4):id===4)){initialPose();solo=!staticView&&!natural}
+ triple=!triple;pair=true;ids=triple?[1,2,3]:[1,2];
+ updateUi();align();
+}
+$('triple').onclick=$('quickThree').onclick=showThree;
+$('openPartial').onclick=()=>openOne(3);
+for(const [i,side] of ['left','right'].entries()){
+ const btn=document.createElement('button');btn.id=side+'Single';btn.hidden=true;
+ text(btn,choices[i+1].name);btn.onclick=()=>openOne(i+1);
+ $(side).closest('label').before(btn);
 }
 function ask(index){
  if(index===q)return;
@@ -365,13 +501,15 @@ function ask(index){
    move(target.to,target.colour);
  }else if(index>=0){
    if(closeup>=0)initialPose();
-   if(chosen()&&index===0){initialPose();solo=false;move(31)}
+   if(chosen()&&index===0){initialPose();solo=gap&&!staticView;
+     if(gap&&activePlans().includes(4))pose.yaw=Math.PI-.19;
+     move(31)}
  }
  viewControls();sync();schedule();align();
 }
 function reset(){
- resetInteraction();wipe();id=0;q=-1;value=0;pair=false;ids=[3,4];solo=false;initialPose();updateUi();
- if(location.hash&&location.protocol!=='file:')history.replaceState(null,'',location.pathname+location.search);
+ resetInteraction();wipe();id=0;q=-1;value=0;pair=false;triple=false;ids=defaultIds();solo=false;initialPose();updateUi();
+
  window.scrollTo({top:0,behavior:'instant'});
 }
 $('reset').onclick=reset;
@@ -387,12 +525,20 @@ $('prev').onclick=()=>{
 $('next').onclick=()=>{
  const s=goal===null?category():stops.indexOf(goal);
  if(q>=0)ask(-1);
+ else if(!id&&detail){if(gap)showThree();else togglePair()}
  else if(!id&&closeup!==1)focusPoint(1);
  else if(!id||s===3)togglePair();
  else stage(stops[s+1]);
  align();
 };
-$('colour').onclick=()=>{q=-1;move(100,!natural);viewControls()};
+$('colour').onclick=()=>{
+ q=-1;
+ if(gap&&!staticView){
+   solo=natural&&!activePlans().includes(4);
+   initialPose();if(solo===false&&natural)pose.yaw=Math.PI-.19;
+ }else if(detail&&solo){solo=false;initialPose()}
+ move(100,!natural);viewControls()
+};
 $('level').onpointerdown=()=>{stop();redact();held=false};
 $('level').oninput=e=>{
  resetInteraction();q=-1;value=+e.target.value;viewControls();sync();schedule()
@@ -406,7 +552,7 @@ function peek(yes){
  }
  peeking=yes;
  ctrl.classList.toggle('peek',yes);$('notice').hidden=!yes;pressed($('before'),yes);
- name('before',yes?'松开返回':'按住看原牙');
+ name('before',yes?'松开返回':beforeText);
  sync();schedule();
 }
 const holdButton=$('before');
@@ -424,11 +570,19 @@ function adjust(changes){
  cancelAnimationFrame(cameraFrame);cameraFrame=0;redact();pinned=true;closeup=-1;
  Object.assign(pose,changes);
  pose.zoom=clamp(pose.zoom,.8,1.73);
- pose.pitch=clamp(pose.pitch,.16,1.5);
- pose.yaw=solo?pose.yaw:clamp(pose.yaw,-.93,.93);
+ pose.pitch=clamp(pose.pitch,front?-1.5:detail?.04:.16,1.5);
+ pose.yaw=solo||detail?pose.yaw:clamp(pose.yaw,-.93,.93);
  viewControls();sync();schedule()
 }
 function focusPoint(n){
+ if(detail&&category()!==0){
+   if(category()>1&&n===0){stage(value>=94?63:100);return}
+   if(category()===1){ask(0);return}
+   if(gap&&id===4)adjust({yaw:Math.PI-.16,zoom:1.15});
+   else if(gap&&id===1&&!solo)$('one').click();
+   else ask(3);
+   return;
+ }
  if(staticView||category()!==0){
    if(!category()){closeup=n;q=-1;sync();schedule()}
    else if(!staticView){
@@ -441,7 +595,7 @@ function focusPoint(n){
    return;
  }
  stop();redact();value=0;q=-1;closeup=n;pinned=true;solo=false;
- const start={...pose},target=n?{yaw:.25,pitch:1.14,zoom:1.31}:{yaw:-.05,pitch:1.39,zoom:1.36};
+ const start={...pose},target=detail?{...defaultPose(),zoom:n?1.17:1.31,yaw:n?.24:-.18}:n?{yaw:.25,pitch:1.14,zoom:1.31}:{yaw:-.05,pitch:1.39,zoom:1.36};
  let t0;
  function advance(now){
    t0??=now;const step=prefers.matches?1:clamp((now-t0)/460,0,1);
@@ -459,8 +613,17 @@ function home(){
 $('overview').onclick=$('home').onclick=home;
 $('up').onclick=()=>adjust({zoom:pose.zoom+.19});
 $('less').onclick=()=>adjust({zoom:pose.zoom-.19});
-$('top').onclick=()=>{closeup=-1;adjust({yaw:0,pitch:pose.pitch>1.2?.414:1.404,zoom:1})};
-$('one').onclick=()=>{closeup=-1;solo=!solo;adjust({yaw:.09,pitch:solo?.42:.855,zoom:1})};
+$('top').onclick=()=>{closeup=-1;adjust({yaw:0,pitch:front?(pose.pitch<-1.2?.06:-1.397):pose.pitch>1.2?.414:1.404,zoom:1})};
+$('one').onclick=()=>{
+ closeup=-1;solo=!solo;
+ if(detail){
+   const view=defaultPose();
+   if(front&&solo)view.yaw=Math.PI-.16;
+   if(gap&&activePlans().includes(4)&&!solo)view.yaw=Math.PI-.16;
+   if(family==='arch'&&solo)view.pitch=.26;
+   adjust(view);
+ }else adjust({yaw:.09,pitch:solo?.42:.855,zoom:1})
+};
 const full=$('fullscreen');
 if(document.fullscreenEnabled||document.webkitFullscreenEnabled){
  full.hidden=false;
@@ -487,7 +650,7 @@ function notes(){
   ['对照两种做法','咱们把同一颗牙放在两边看。一边只填缺口，另一边还把牙尖盖住。您看出多盖了哪里吗？',()=>set(1,3)]
  ];
  let repeat='我想确认自己有没有讲清楚。您能指给我看，哪一块是缺口，哪一块是我们担心会裂的地方吗？';
- if(chosen()){
+ if(chosen()&&!detail){
    const pairLabel=pair?ids.map(i=>choices[i].name).join('和'):c.name;
    const diff=pair?compareData[[...ids].sort().join('')]:null;
    lines=[
@@ -498,7 +661,28 @@ function notes(){
    ];
    repeat='想确认我有没有讲清楚。您能在图上指一下，'+(pair?pairLabel+'主要差在哪儿？':pairLabel+'补了哪儿，哪里还是自己的牙？')+'还有哪一点想再看一遍？';
  }
- text($('notes-context'),(pair?ids.map(i=>choices[i].name).join('和'):id?c.name:'初诊')+' · 点击一段，演示对应画面');
+ if(detail){
+   const diff=pair?summaries():null;
+   const chooseExample=()=>{reset();if(gap)showThree();else togglePair()};
+   const sceneAction=(level,natural=false)=>{
+     q=-1;initialPose();solo=gap&&!staticView&&!natural;
+     if(gap&&activePlans().includes(4)&&!natural)pose.yaw=Math.PI-.19;
+     move(level,natural);viewControls();
+   };
+   lines=chosen()?[
+    [keys[0],pair?detail.base[1]:c.steps[0][1],()=>sceneAction(0)],
+    [keys[1],pair?diff[0]:c.steps[1][1],()=>sceneAction(31)],
+    [keys[2],pair?diff[1]:c.steps[2][1],()=>sceneAction(63)],
+    [keys[3],pair?diff[2]:c.steps[3][1],()=>sceneAction(100)],
+    ['换成牙色','咱们再看一眼外形。看起来可能差不多，您希望再对照哪一个地方？',()=>sceneAction(100,true)]
+   ]:[
+    ['先看'+detail.firstPins[0],detail.opening[0][1],()=>{reset();focusPoint(0)}],
+    ['再看'+detail.firstPins[1],detail.opening[1][1],()=>{reset();focusPoint(1)}],
+    [detail.cta,detail.comparisons[gap?'123':'12'][0],chooseExample]
+   ];
+   repeat='我想确认一下自己有没有讲清楚。'+(pair||!id?detail.recap:'您能指一指'+c.name+'补了哪里、回去以后怎么清洁吗？');
+ }
+ text($('notes-context'),(pair?ids.map(i=>choices[i].name).join('、'):id?c.name:'初诊')+' · 点击一段，演示对应画面');
  text($('repeat'),repeat);$('prompts').replaceChildren();
  lines.forEach(([title,line,run],i)=>{
    const b=document.createElement('button');
@@ -577,10 +761,10 @@ views.forEach((el,i)=>{
      if(drag.kind==='piece'&&Math.abs(dx)>Math.abs(dy))drag.kind='pose';
    }
    if(drag.kind==='piece'){
-     const resin=drag.option===1;
+     const resin=isResin(drag.option);
      held=drag.level<87&&!resin;
      natural=false;q=-1;
-     value=clamp(drag.level+dy*(resin?145:134),resin?35:60,100);
+     value=clamp(drag.level+dy*(front&&drag.option===3?-134:resin?145:134),resin?35:60,100);
      sync();schedule()
    }else adjust({yaw:drag.pose.yaw+dx*2.73,pitch:drag.pose.pitch+dy*1.55})
  };
@@ -609,13 +793,23 @@ window.addEventListener('keydown',e=>{
 });
 initialPose();
 window.addEventListener('dental-context-lost',useFallback);
-try{model=consultationModel(THREE)}catch(e){console.warn('载入备用视图',e);useFallback()}
+try{model=detail?restorationModel(THREE,family):consultationModel(THREE)}catch(e){console.warn('载入备用视图',e);useFallback()}
 if('ResizeObserver' in window){
  const observer=new ResizeObserver(()=>{sync();schedule()});
  views.forEach(v=>observer.observe(v.parentElement));
 }else window.addEventListener('resize',()=>{sync();schedule()});
-const preset=choices.findIndex(c=>c.key&&c.key===location.hash.slice(1));
+const index=key=>choices.findIndex(c=>c.key===key&&key);
+const preset=index(path[0]);
 if(preset>0){id=preset;value=63}
-if(location.hash==='#compare'){pair=true;value=100}
+if(path[0]==='compare'){pair=true;value=100}
+if(gap&&path[1]==='all'){pair=triple=true;ids=[1,2,3];value=63}
+else if(path.length===3){
+ const [a,b]=path.slice(1).map(index);
+ if(a>0&&b>0&&a!==b){ids=[a,b];pair=true;value=detail?63:100}
+}
+if(gap&&chosen()){
+ solo=!staticView&&(pair||id!==4);
+ if(activePlans().includes(4))pose.yaw=Math.PI-.19;
+}
 updateUi();
 })();

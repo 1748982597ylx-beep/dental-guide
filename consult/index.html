@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f6f9f9">
 <meta name="referrer" content="no-referrer">
-<title>后牙缺了一块，怎么补？ · 齿说</title>
-<link rel="stylesheet" href="consult.css?v=8">
+<title>修复方案互动演示 · 齿说</title>
+<link rel="stylesheet" href="consult.css?v=10">
 </head>
 <body>
 <header>
@@ -17,8 +17,12 @@
         <path d="M12 14q8 10 17 0" stroke="white" stroke-width="2.8" stroke-linecap="round" fill="none"/>
         <path d="M36 0q.9 5 6 6-5 .9-6 6-1-5-6-6 5-1 6-6Z" fill="#39bea5"/>
       </svg>
-      齿说<span>后牙修复</span>
+      齿说
     </div>
+    <nav id="cases" aria-label="选择要讲解的情况">
+      <a href="#gap">单颗缺牙</a><a href="#arch">整排缺牙</a>
+      <a href="#tooth">后牙缺损</a><a href="#front">前牙缺角</a>
+    </nav>
     <div class="tools actions">
       <button id="guide" class="plain"><i data-svg="notes"></i><span>讲解提纲</span></button>
       <button id="reset" class="plain" aria-label="重新开始" title="重新开始"><i data-svg="reset"></i><span>重新开始</span></button>
@@ -55,6 +59,13 @@
         <div class="selectrow"><label><select id="right" aria-label="右边的方案"></select><i data-svg="down"></i></label><span id="rightNote"></span></div>
         <div class="surface">
           <canvas id="otherView" role="img" tabindex="0" aria-label="第二种方案的牙齿模型，拖动同步旋转"></canvas>
+          <canvas class="ink" aria-hidden="true"></canvas>
+        </div>
+      </div>
+      <div class="unit" id="third" hidden>
+        <div class="selectrow"><button id="openPartial">活动义齿</button><span>卡环帮助稳定</span></div>
+        <div class="surface">
+          <canvas id="thirdView" role="img" tabindex="0" aria-label="活动义齿模型"></canvas>
           <canvas class="ink" aria-hidden="true"></canvas>
         </div>
       </div>
@@ -95,7 +106,7 @@
       <p id="intro">您看，中间棕色的地方是缺口。两旁凸起来的地方叫牙尖，咬东西时会受力。能不能直接补，要看它们还结不结实。</p>
     </article>
     <div id="picker">
-      <div class="sub"><h2>在这颗牙上试一试</h2><span>点选修复方式</span></div>
+      <div class="sub"><h2>在这颗牙上试一试</h2><span>点选修复方式</span><button id="quickThree" hidden><i data-svg="compare"></i>三种同看</button></div>
       <div class="plans" id="plans" role="group" aria-label="选择修补方式"></div>
     </div>
     <div class="progression">
@@ -104,11 +115,14 @@
     </div>
   </section>
   <section id="both" hidden aria-label="比较两种方案">
-    <div class="insight" aria-live="polite">
+   <div class="insight" aria-live="polite">
       <h2 id="diffTitle">哪里不一样？</h2>
       <p id="takeaway"></p>
     </div>
-    <button id="bothNext" class="outline"><span>比较修整范围</span><i data-svg="arrow"></i></button>
+    <div class="tools" id="compareTools">
+      <button id="triple" class="outline" hidden><i data-svg="compare"></i><span>三种同看</span></button>
+      <button id="bothNext" class="outline"><span>比较修整范围</span><i data-svg="arrow"></i></button>
+    </div>
   </section>
  </section>
  <section class="ask" id="ask" aria-label="想和医生讨论的问题">
@@ -141,6 +155,7 @@
  <a target="_blank" rel="noreferrer" href="https://my.clevelandclinic.org/health/treatments/10923-dental-crowns">克利夫兰诊所 · 牙冠的制作和注意事项</a>
  <a target="_blank" rel="noreferrer" href="https://my.clevelandclinic.org/health/body/24798-tooth-enamel">克利夫兰诊所 · 牙釉质</a>
 </dialog>
-<script src="../three.min.js"></script><script src="theatre.js"></script><script src="molar.js?v=8"></script><script src="model.js?v=8"></script>
-<script src="consult.js?v=8"></script>
+<script src="../three.min.js"></script><script src="theatre.js"></script><script src="molar.js?v=10"></script><script src="model.js?v=8"></script>
+<script src="cases.js?v=10"></script><script src="restorations.js?v=10"></script><script src="cards.js?v=10"></script>
+<script src="consult.js?v=10"></script>
 </body></html>

@@ -134,5 +134,5 @@ function dentalForms(K){
   });
   uv(gum,80,180,1.27,2.21);
 
-  return {tooth,arch,roots,original,prepared,N,M,read,ceramic,fine};
+  return {tooth,arch,roots,original,prepared,N,M,read,ceramic,fine,crown};
 }

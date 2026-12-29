@@ -279,3 +279,97 @@ dialog a{display:block;color:var(--teal);line-height:1.55;margin:8px 0;text-deco
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 @media print{header .tools,.toolbar,.zooms,footer button,.toSite,.pin i,#gesture,#scrubber,.progression,.ask{display:none}.viewer{break-inside:avoid}.workspace{margin:12px auto}}
+
+/* The scenario switch stays visible when the app enters comparison mode. */
+#cases{display:flex;padding:4px;gap:2px;background:#f0f6f5;border:1px solid #e2eeec;border-radius:15px;margin:0 auto 0 clamp(18px,3.3vw,52px)}
+#cases a{white-space:nowrap;text-align:center;color:var(--muted);padding:9px clamp(10px,1.21vw,21px);font-size:clamp(15px,1.19vw,18px);line-height:1.25;border-radius:11px;font-weight:560}
+#cases a:hover{color:var(--teal)}
+#cases a[aria-current]{color:var(--deep);font-weight:680;background:white;box-shadow:0 1px 5px #2754551b}
+.three-plans{grid-template-columns:1fr;gap:8px}
+.three-plans button{padding:7px 14px}
+.three-plans img{width:clamp(46px,4.2vw,61px)}
+.three-plans button>span{flex:1;display:flex;align-items:center;gap:12px;justify-content:space-between;padding-right:16px}
+.three-plans small{margin:0}
+.triple #screens{grid-template-columns:repeat(3,minmax(0,1fr))}
+.triple .surface{height:clamp(225px,min(27vw,40svh),480px)}
+.triple .selectrow button{color:var(--deep);font-weight:660;font-size:18px;background:var(--tint);padding:7px 15px;border-radius:11px}
+.triple .selectrow button:hover{box-shadow:inset 0 0 0 1px #7ab8b4}
+#compareTools{flex:none}
+#triple{color:#fff;background:var(--teal);border-color:var(--teal)}
+#compareTools button{min-height:42px}
+#compareTools #triple[hidden]+button{position:static}
+@media(min-width:901px) and (max-height:810px){
+ .three-plans button{padding-block:5px}.three-plans img{width:43px}
+ .triple .surface{height:clamp(210px,37svh,322px)}
+}
+@media(max-width:1080px){
+ .actions{gap:2px}.actions .plain{padding-inline:9px}
+ #pair{margin-left:4px;padding-inline:13px}
+ #cases a{padding-inline:10px}#cases{margin-left:18px}
+}
+@media(max-width:975px){
+ header .wrap{height:auto;display:flex;flex-wrap:wrap;gap:8px;padding:8px 0}
+ #cases{order:3;width:100%;margin:0;padding:3px;border-radius:12px}
+ #cases a{flex:1;padding:8px 0;font-size:16px;border-radius:9px}
+ .workspace{margin-top:16px}
+ .triple .selectrow{flex-direction:column;gap:4px}
+ .triple .surface{height:min(34vw,32svh)}
+ #compareTools{flex-direction:column;gap:6px}
+ #compareTools button{width:100%;font-size:15px;min-height:38px}
+}
+@media(max-width:900px){
+ .three-plans{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+ .three-plans button{padding:8px 5px;gap:8px}
+ .three-plans button>span{display:block;flex:none;padding:0}
+ .three-plans img{width:44px}
+}
+@media(max-width:700px){
+ .triple .selectrow button{font-size:16px}
+ .triple .selectrow span{font-size:13px}
+ #compareTools{flex-direction:row;gap:7px}
+ #compareTools button{padding-inline:10px}
+ #compareTools i{display:none}
+ #both{display:block;position:relative}
+ #both #compareTools{position:absolute;right:2px;top:13px}
+ #both #bothNext{position:static}
+ #diffTitle{line-height:36px}
+}
+@media(max-width:540px){
+ header .wrap{padding:8px 0;gap:7px}
+ #cases a{font-size:14px}
+ .workspace{margin-top:11px}
+ .three-plans button{padding:6px 0;gap:4px}
+ .three-plans img{width:clamp(38px,11.5vw,50px)}
+ .three-plans small{display:block;font-size:11px}
+ .triple .selectrow button{font-size:15px;padding:5px 9px}
+ .triple .selectrow span{font-size:12px;white-space:nowrap}
+ .triple #screens{gap:2px}
+ .triple .surface{height:min(48vw,30svh)}
+ .triple #gesture{font-size:11px;bottom:5px;padding:3px 9px}
+ #both #compareTools{gap:5px}
+ #compareTools button{min-height:33px;font-size:14px;padding-inline:8px}
+ .actions .plain{padding-inline:7px}
+ .actions{gap:1px}
+ #pair{padding-inline:10px}
+}
+@media(max-width:390px){
+ #cases a{font-size:13px}
+ header .actions .plain{padding-inline:5px}
+ #pair{margin-left:1px;padding-inline:8px}
+ .triple .selectrow span{font-size:11px}
+ #both #compareTools button{padding-inline:6px;font-size:13px}
+}
+@media(max-width:350px){
+ #guide i,#pair i{display:none}
+ .triple .selectrow button{padding:5px 7px;font-size:14px}
+ .triple .selectrow span{font-size:10.5px}
+ #both #compareTools{position:static;margin-top:10px}
+}
+@media print{#cases,#compareTools{display:none}}
+
+#quickThree{color:var(--deep);background:var(--tint);padding:6px 11px;border-radius:9px;font-weight:600;font-size:15px}
+@media(max-width:900px){
+ body[data-case=gap] .chosen .sub{display:flex;margin-bottom:6px}
+ body[data-case=gap] .chosen .sub h2,#quickThree{font-size:14px}
+ #quickThree{padding:5px 10px}
+}
