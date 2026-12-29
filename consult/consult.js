@@ -2,6 +2,8 @@
 (()=>{
 const $=id=>document.getElementById(id), all=q=>[...document.querySelectorAll(q)];
 const glyphs={
+ moon:'M20.5 14.3A8.96 8.96 0 0 1 9.8 3.4a9.06 9.06 0 1 0 10.7 10.9Z',
+ sun:'M16.8 12a4.8 4.8 0 1 1-9.6 0 4.8 4.8 0 0 1 9.6 0ZM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6 19 19M5 19l1.4-1.4M17.6 6.4 19 5',
  reset:'M3 11a9 9 0 1 1 2 7M3 4v7h7',compare:'M12 3v18M9 6H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h5M15 6h5a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-5',
  top:'M2 12Q12 -3 22 12Q12 27 2 12ZM15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0',
  tooth:'M12 4C2 -1 2 9 5 14C8 24 9 24 11 16C11 14 13 14 13 16C15 24 16 24 19 14C22 9 22 -1 12 4ZM9 7Q12 9 15 7',
@@ -102,6 +104,21 @@ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),prefers=matchMedia('(prefers-redu
 const byIndex=n=>String(n).padStart(5,'0');
 const src=n=>detail?(n>=100?window.cardsByCase:window.framesByCase)?.[family]?.[n]:window.chairViews?.[n]||'views/'+byIndex(n)+'.webp?v=8';
 const fallbackCache=new Map();
+// The appearance is local to this teaching screen. No patient data is stored.
+const appearance=$('appearance');
+function setAppearance(dark){
+ const label=dark?'切换浅色外观':'切换深色外观';
+ document.documentElement.dataset.theme=dark?'dark':'light';
+ document.querySelector('meta[name="theme-color"]').content=dark?'#101013':'#ffffff';
+ appearance.querySelector('i').innerHTML=svg(dark?'sun':'moon');
+ appearance.setAttribute('aria-label',label);appearance.title=label;
+}
+setAppearance(document.documentElement.dataset.theme==='dark');
+appearance.onclick=()=>{
+ const dark=document.documentElement.dataset.theme!=='dark';
+ setAppearance(dark);
+ try{localStorage.setItem('chishuo.consult.theme',dark?'dark':'light')}catch{}
+};
 const defaultIds=()=>detail?[1,2]:[3,4];
 let model,staticView=false,pair=false,triple=false,id=0,ids=defaultIds(),q=-1,value=0,natural=false,solo=false;
 let pose,marking=false,strokes=[],drag=null,frame=0,anim=0,anchors=[],held=false;
@@ -239,6 +256,8 @@ function story(){
 function updateUi(){
  route();
  ctrl.classList.toggle('triple',triple);$('third').hidden=!triple;
+ const subject={gap:'同一处缺牙',arch:'同一副牙床',front:'同一颗前牙',tooth:'同一颗后牙'}[family];
+ if(pair)$('compareHeading').innerHTML=subject+'，<em>'+(triple?'三种方案':'两种方案')+'。</em>';
  $('both').setAttribute('aria-label',triple?'同一处缺牙的三种方案':'比较两种方案');
  $('triple').hidden=!gap||!pair;
  name('triple',triple?'两两比较':'三种同看');
@@ -258,6 +277,8 @@ function updateUi(){
  lastFrame='';viewControls();sync();schedule();
 }
 function viewControls(){
+ ctrl.classList.toggle('still',staticView);
+ ctrl.classList.toggle('internal',solo&&!front);
  ctrl.classList.toggle('drawing',marking);ctrl.classList.toggle('marked',!!strokes.length);
  $('pose').hidden=marking||staticView;$('still').hidden=!staticView||marking;
  $('edit').hidden=!marking;$('undo').disabled=$('clean').disabled=!strokes.length;
@@ -276,8 +297,13 @@ function sync(){
  const key=[pair,triple,id,ids,bucket,shade,marking,staticView,value>33,value>96,q,closeup,goal,natural,pinned,solo,peeking,!!strokes.length].join('/');
  $('level').value=Math.round(value);
  $('level').setAttribute('aria-valuetext',keys[bucket]);
- $('trackfill').style.setProperty('--p',value+'%');
+ const track=$('trackfill').style;
+ track.setProperty('--p',value+'%');
+ track.setProperty('--dot1',value>31?'#007aff':'var(--track)');
+ track.setProperty('--dot2',value>63?'#007aff':'var(--track)');
  if(lastFrame===key)return;
+ $('stepCount').hidden=!id||pair||q>=0||closeup>=0;
+ text($('stepCount'),String((goal===null?bucket:stops.indexOf(goal))+1).padStart(2,'0')+' / 04');
  lastFrame=key;
  stageButtons.forEach((b,i)=>pressed(b,i===bucket));
  pressed($('colour'),shade);name('colour',shade?'看范围':'看牙色');
@@ -306,6 +332,8 @@ function sync(){
  }
  if(marking||strokes.length)hint=marking?'在图上圈出想讨论的地方':'点圈画可继续标记';
  text($('hint'),hint);
+ $('syncHint').hidden=staticView;
+ if(pair)text($('syncCopy'),shade?'牙色仅作示意':triple?'同步旋转 · 点名称单独看':'拖动任一模型，同步旋转');
  $('gesture').querySelector('i').hidden=chosen()||marking||staticView;
  for(let j=0;j<planes();j++){
    const x=pair?ids[j]:id;
@@ -349,7 +377,9 @@ function render(){
    if(w!==el.width||h!==el.height){el.width=pens[i].width=w;el.height=pens[i].height=h;redraw()}
    if(staticView){paintBackup(el,p);continue}
    try{
-     anchors[i]=model.render(el.getContext('2d',{alpha:false}),w,h,{...pose,id:p,progress:peeking?0:value,framingProgress:value,naturalTone:natural,solo,equal:pair,compareFacing:front&&ids.includes(2),held});
+     const ctx=el.getContext('2d');
+     ctx.clearRect(0,0,w,h);
+     anchors[i]=model.render(ctx,w,h,{...pose,id:p,progress:peeking?0:value,framingProgress:value,naturalTone:natural,solo,equal:pair,compareFacing:front&&ids.includes(2),compareCrown:front&&ids.includes(3),held});
    }catch(e){console.warn('三维显示暂不可用',e);useFallback();return}
  }
  placePin();
@@ -374,7 +404,7 @@ function placePin(){
     if(!visible)return;
     name(pin.id,labels[i]);
     pin.setAttribute('aria-label',s?'图中'+labels[i]:labels[i]);
-    const tone=i?'#196e72':s<2?'#b76223':'#00776f';
+    const tone=i?'#0879ef':s<2?'#f3861c':'#048381';
     pin.style.setProperty('--tag',tone);g.style.color=tone;
     const x=pt[0]*w,y=pt[1]*h,bw=pin.offsetWidth,bh=pin.offsetHeight;
     const high=s===2&&!isResin(id);

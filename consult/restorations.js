@@ -292,7 +292,10 @@ function restorationModel(T,family){
    const data=update(o,p,lift,show);
    for(const tooth of teeth)tooth.material=o.naturalTone&&o.progress>99?pearl:porcelain;
    const framing=mix(spread(o.framingProgress??o.progress),1,Number(o.held||0));
-   const rise=anterior&&!o.equal&&o.id!==3?0:framing;
+   // Only a detached anterior crown needs extra room below the teeth.
+   // The two panes must still share one camera scale throughout the motion.
+   const needsSpace=!anterior||(o.equal?o.compareCrown:o.id===3);
+   const rise=needsSpace?framing:0;
    const facing=anterior&&(o.equal?o.compareFacing:o.id===2)?framing:0;
    world.rotation.y=o.yaw-.59*facing;
    const angle=anterior?o.pitch-.11*facing:clamp(o.pitch-(full?.152:.17)*rise,.07,1.497);

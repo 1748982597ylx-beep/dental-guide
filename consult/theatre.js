@@ -94,7 +94,7 @@ function theatre(T,canvas) {
   }
   const scene=new T.Scene(),cam=new T.PerspectiveCamera(34,1.78,.8,330);
   scene.background=C(0xe4f1f2);
-  const renderer=new T.WebGLRenderer({canvas,alpha:false,antialias:false,powerPreference:'high-performance',preserveDrawingBuffer:true});
+  const renderer=new T.WebGLRenderer({canvas,alpha:true,premultipliedAlpha:false,antialias:false,powerPreference:'high-performance',preserveDrawingBuffer:true});
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
   renderer.outputColorSpace=T.SRGBColorSpace;
   // Synthetic soft boxes with a warm chair light, cool fill and two strip lights.
@@ -164,10 +164,9 @@ function theatre(T,canvas) {
       vec2 v=uv-.5;
       color*=1.03-.62*dot(v,v);
       color=film(color);
-      if(d>310.){
-        float f=clamp(length((uv-vec2(.5,.56))*vec2(1.32,1.)),0.,1.);
-        color=mix(vec3(.485,.787,.809),vec3(.857,.936,.935),smoothstep(.084,.795,f));
-      }
+      // Leave the backdrop to the page. All three viewports share the
+      // same studio lighting and the same light or dark backdrop.
+      if(d>310.){gl_FragColor=vec4(0.);return;}
       color=mix(color,vec3(dot(color,vec3(.213,.715,.072))),.028);
       color+=(h-.5)*.009;
       gl_FragColor=vec4(mix(vec3(.012,.042,.056),color,fade),1.);

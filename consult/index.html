@@ -3,19 +3,25 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#f6f9f9">
+<meta name="theme-color" content="#ffffff">
 <meta name="referrer" content="no-referrer">
 <title>修复方案互动演示 · 齿说</title>
-<link rel="stylesheet" href="consult.css?v=10">
+<link rel="icon" href="../mark.svg" type="image/svg+xml">
+<script>
+try {
+  if(localStorage.getItem('chishuo.consult.theme')==='dark')document.documentElement.dataset.theme='dark';
+} catch {}
+</script>
+<link rel="stylesheet" href="consult.css?v=12">
 </head>
 <body>
 <header>
   <div class="wrap bar">
     <div class="brand">
-      <svg viewBox="0 0 42 42" aria-hidden="true">
-        <path fill="#007d75" d="M21 6C14 2 6 2 3 9c-3 7 2 12 3 19 1 5 2 11 6 11 5 0 4-12 9-12s4 12 9 12c4 0 5-7 6-12 1-6 5-11 3-17-3 1-7-2-7-6-3-1-7 0-11 2Z"/>
-        <path d="M12 14q8 10 17 0" stroke="white" stroke-width="2.8" stroke-linecap="round" fill="none"/>
-        <path d="M36 0q.9 5 6 6-5 .9-6 6-1-5-6-6 5-1 6-6Z" fill="#39bea5"/>
+      <svg class="signature" viewBox="0 0 42 42" aria-hidden="true">
+        <path fill="currentColor" d="M21 6C14 2 6 2 3 9c-3 7 2 12 3 19 1 5 2 11 6 11 5 0 4-12 9-12s4 12 9 12c4 0 5-7 6-12 1-6 5-11 3-17-3 1-7-2-7-6-3-1-7 0-11 2Z"/>
+        <path d="M12 14q8 10 17 0" stroke="var(--page,#fff)" stroke-width="2.8" stroke-linecap="round" fill="none"/>
+        <path d="M36 0q.9 5 6 6-5 .9-6 6-1-5-6-6 5-1 6-6Z" fill="#007aff"/>
       </svg>
       齿说
     </div>
@@ -24,8 +30,9 @@
       <a href="#tooth">后牙缺损</a><a href="#front">前牙缺角</a>
     </nav>
     <div class="tools actions">
-      <button id="guide" class="plain"><i data-svg="notes"></i><span>讲解提纲</span></button>
+      <button id="guide" class="plain" title="讲解提纲" aria-label="讲解提纲"><i data-svg="notes"></i><span>讲解提纲</span></button>
       <button id="reset" class="plain" aria-label="重新开始" title="重新开始"><i data-svg="reset"></i><span>重新开始</span></button>
+      <button id="appearance" class="plain" title="切换深色外观" aria-label="切换深色外观"><i data-svg="moon"></i></button>
       <button id="fullscreen" class="plain" aria-label="全屏演示" title="全屏演示" hidden><i data-svg="expand"></i></button>
       <button id="pair" class="primary" aria-pressed="false"><i data-svg="compare"></i><span>并排比较</span></button>
     </div>
@@ -33,7 +40,15 @@
 </header>
 <main class="wrap">
  <section class="workspace" id="workspace">
+  <div class="compare-head">
+    <h1 id="compareHeading"></h1>
+    <div id="compareTools">
+      <span id="syncHint"><i data-svg="move"></i><span id="syncCopy">拖动任一模型，同步旋转</span></span>
+      <button id="triple" class="outline" hidden><i data-svg="compare"></i><span>三种同看</span></button>
+    </div>
+  </div>
   <section class="viewer" aria-label="修复方案互动演示">
+    <div class="gallery">
     <div id="screens">
       <div class="unit" id="first">
         <div class="selectrow" hidden><label><select id="left" aria-label="左边的方案"></select><i data-svg="down"></i></label><span id="leftNote"></span></div>
@@ -49,10 +64,6 @@
             <button class="pin" id="cusp"><span></span><i data-svg="plus"></i></button>
           </div>
           <button id="overview" class="float" hidden><i data-svg="back"></i>返回全景</button>
-          <div class="zooms tools">
-            <button id="up" aria-label="放大" title="放大"><i data-svg="plus"></i></button>
-            <button id="less" aria-label="缩小" title="缩小"><i data-svg="less"></i></button>
-          </div>
         </div>
       </div>
       <div class="unit" id="second" hidden>
@@ -68,6 +79,10 @@
           <canvas id="thirdView" role="img" tabindex="0" aria-label="活动义齿模型"></canvas>
           <canvas class="ink" aria-hidden="true"></canvas>
         </div>
+      </div>
+      <div class="zooms tools">
+        <button id="up" aria-label="放大" title="放大"><i data-svg="plus"></i></button>
+        <button id="less" aria-label="缩小" title="缩小"><i data-svg="less"></i></button>
       </div>
       <div id="notice" hidden>修复前</div>
       <div id="gesture"><i data-svg="move"></i><span id="hint">拖动旋转，点标注看细节</span></div>
@@ -89,6 +104,7 @@
         <button id="before" hidden aria-pressed="false" title="按住看原牙，松开恢复"><i data-svg="hold"></i><span>按住看原牙</span></button>
       </div>
     </div>
+    </div>
     <div id="scrubber" hidden>
       <div class="track"><div id="trackfill"></div><input id="level" type="range" min="0" max="100" step="1" value="0" aria-label="拖动查看修复前后"></div>
       <div class="moments" role="group" aria-label="选择要看的画面">
@@ -101,7 +117,7 @@
   </section>
   <section id="single" aria-label="看图讲解">
     <article class="story" aria-live="polite" aria-atomic="true">
-      <div class="eyebrow"><span id="topic">先看这颗牙</span><button id="return" hidden><i data-svg="back"></i>返回讲解</button></div>
+      <div class="eyebrow"><span id="stepCount" hidden></span><span id="topic">先看这颗牙</span><button id="return" hidden><i data-svg="back"></i>返回讲解</button></div>
       <h1 id="title">只补缺口<em>就够了吗？</em></h1>
       <p id="intro">您看，中间棕色的地方是缺口。两旁凸起来的地方叫牙尖，咬东西时会受力。能不能直接补，要看它们还结不结实。</p>
     </article>
@@ -119,14 +135,11 @@
       <h2 id="diffTitle">哪里不一样？</h2>
       <p id="takeaway"></p>
     </div>
-    <div class="tools" id="compareTools">
-      <button id="triple" class="outline" hidden><i data-svg="compare"></i><span>三种同看</span></button>
-      <button id="bothNext" class="outline"><span>比较修整范围</span><i data-svg="arrow"></i></button>
-    </div>
+    <button id="bothNext" class="primary"><span>比较修整范围</span><i data-svg="arrow"></i></button>
   </section>
  </section>
  <section class="ask" id="ask" aria-label="想和医生讨论的问题">
-   <h2><i data-svg="talk"></i>您最关心什么？</h2>
+   <h2>您最关心什么？</h2>
    <div id="questions" role="group" aria-label="选择想了解的问题"></div>
  </section>
  <noscript>请在支持 JavaScript 的浏览器中打开演示。</noscript>
@@ -155,7 +168,7 @@
  <a target="_blank" rel="noreferrer" href="https://my.clevelandclinic.org/health/treatments/10923-dental-crowns">克利夫兰诊所 · 牙冠的制作和注意事项</a>
  <a target="_blank" rel="noreferrer" href="https://my.clevelandclinic.org/health/body/24798-tooth-enamel">克利夫兰诊所 · 牙釉质</a>
 </dialog>
-<script src="../three.min.js"></script><script src="theatre.js"></script><script src="molar.js?v=10"></script><script src="model.js?v=8"></script>
-<script src="cases.js?v=10"></script><script src="restorations.js?v=10"></script><script src="cards.js?v=10"></script>
-<script src="consult.js?v=11"></script>
+<script src="../three.min.js"></script><script src="theatre.js?v=12"></script><script src="molar.js?v=10"></script><script src="model.js?v=8"></script>
+<script src="cases.js?v=10"></script><script src="restorations.js?v=12"></script><script src="cards.js?v=10"></script>
+<script src="consult.js?v=12"></script>
 </body></html>
