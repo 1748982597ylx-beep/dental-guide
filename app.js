@@ -5,7 +5,7 @@ const main = $('#main'), library = $('#library'), modal = $('#modal');
 const publicURL = 'https://1748982597ylx-beep.github.io/dental-guide/';
 const topicIds = Object.keys(topics);
 const panels = {steps: ['Route','治疗流程'], fit:['UsersRound','适用情况'], risk:['ShieldCheck','风险与注意'], care:['HeartPulse','日常护理']};
-const routes = {guide:['BookOpen','修复讲解'],compare:['ArrowLeftRight','方案对比'],faq:['MessageCircleQuestionMark','常见问题']};
+const routes = {guide:'修复讲解',compare:'方案对比',faq:'常见问题'};
 const has = (o,k) => Object.prototype.hasOwnProperty.call(o,k);
 let page, id, tab, topic, flow, group, slide, expanded, searchTerm = '', drawing = null;
 const icon = (key, cls='') => '<svg class="icon '+cls+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icons[key]+'</svg>';
@@ -22,21 +22,18 @@ const questionRows = (items, open=false) => items.map(([q,a],i)=>`
   </details>`).join('');
 const topicIcon = k => image(topics[k].icon||k);
 function renderNav(){
-  $('#nav').innerHTML=Object.entries(routes).map(([key,[symbol,name]])=>`
-    <a href="${pathFor(key,id)}" ${key===page?'aria-current="page"':''}>${icon(symbol)}${name}</a>`).join('');
-  let lastCat='';
-  library.innerHTML='<h2>'+icon('LayoutGrid')+'修复项目</h2><div class="topic-items">'+topicIds.map(k=>{
-    const t=topics[k], newGroup=lastCat!==t.category;
-    lastCat=t.category;
-    return (newGroup?'<h3>'+lastCat+'</h3>':'')+`
-      <a class="topic-link ${k}" href="${pathFor(page,k)}" ${k===id?'aria-current="true"':''}>
-        <span class="thumb">${topicIcon(k)}</span><span>${t.name}</span>${icon('ChevronRight')}
-      </a>`;
-  }).join('')+'</div>';
+  $('#nav').innerHTML=Object.entries(routes).map(([key,name])=>`
+    <a href="${pathFor(key,id)}" ${key===page?'aria-current="page"':''}>${name}</a>`).join('');
+  library.innerHTML='<div class="topic-items">'+topicIds.map(k=>`
+    <a class="topic-link ${k}" href="${pathFor(page,k)}" ${k===id?'aria-current="true"':''}>
+      <span class="thumb">${topicIcon(k)}</span><span>${topics[k].name}</span>
+    </a>`).join('')+'</div>';
   const current=$('.topic-link[aria-current]',library);
-  if(current && matchMedia('(max-width: 960px)').matches){
+  if(current){
     const track=$('.topic-items',library);
-    track.scrollLeft=current.offsetLeft-track.offsetLeft-(track.clientWidth-current.clientWidth)/2;
+    if(track.scrollWidth>track.clientWidth){
+      track.scrollLeft=current.offsetLeft-(track.clientWidth-current.clientWidth)/2;
+    }
   }
 }
 
@@ -171,7 +168,7 @@ function tabBody(){
 }
 
 // The guide and its comparison tables open the same chairside models.
-function consultLink(plan){
+function consultLink(plan,compact=false){
   const table=has(flowSets,plan);
   const key=table?plan:Object.keys(flowSets).find(group=>flowSets[group].includes(plan));
   if(!key)return '';
@@ -182,8 +179,9 @@ function consultLink(plan){
     tooth:['后牙初诊演示','在同一颗牙上试不同方案，看看自己的牙能保留多少。']
   }[key];
   const link='consult/index.html#'+(table?(key==='gap'?'gap/all':key):plan);
+  if(compact)return `<a class="btn primary" href="${link}" title="${title}">${icon('Layers3')}初诊演示</a>`;
   return `<a class="consult-link" href="${link}">
-    ${icon('Layers3')}<strong>${title}</strong>
+    ${icon('Layers3')}<strong>${table&&key==='gap'?'三种方案同屏看':title}</strong>
     <span>${detail}</span>
     <b>进入演示 ${icon('ChevronRight')}</b>
   </a>`;
@@ -200,19 +198,20 @@ function renderGuide(){
       <section class="surface treatment" aria-label="治疗说明"><div class="tab-body">${stepList()}</div></section>`;
     return;
   }
-  main.innerHTML=`${consultLink(flow.key)}
-    <article class="hero" aria-label="${topic.name}图解">
+  main.innerHTML=`<article class="hero" aria-label="${topic.name}图解">
       <div class="hero-copy">
-        <span class="eyebrow"><i></i>${topic.category}</span>
+        <div class="eyebrow">${topic.category}
+          <a href="${topic.group==='gap'?'consult/index.html#gap/all':pathFor('compare',id)}">${topic.group==='gap'?'三种同屏对比':'对比方案'} ${icon('ChevronRight')}</a>
+        </div>
         <h1>${topic.name}</h1>
         <p>${topic.intro}</p>
         <div class="hero-cta">
-          <button class="btn primary" data-act="movie" data-index="0">${icon('Play','play')}三维动画<small aria-hidden="true">${flow.steps.length} 步</small></button>
-          <a class="btn translucent" href="${pathFor('compare',id)}">${icon('ArrowLeftRight')}对比方案</a>
+          ${consultLink(flow.key,true)}
+          <button class="btn translucent" data-act="movie" data-index="0">${icon('Play','play')}三维动画</button>
         </div>
       </div>
       <div class="art">
-        <div class="orbit"></div>${diagram()}
+        ${diagram()}
       </div>
       <div class="model-tools">
         ${btn('labels','隐藏标注','Eye','glass','aria-pressed="true"')}
@@ -295,7 +294,7 @@ function render(){
   if(page!=='guide')flow=flows[id];
   tab=flow.primary&&has(panels,parts[2])?parts[2]:'steps';
   topic=topics[id]; group=topic.group;
-  document.title=(page==='compare'?comparisons[group].name:page==='guide'?flow.name:topic.name)+' · '+routes[page][1]+' | 齿说';
+  document.title=(page==='compare'?comparisons[group].name:page==='guide'?flow.name:topic.name)+' · '+routes[page]+' | 齿说';
   const onlyTab=old==='guide'&&page===old&&flow===oldFlow&&flow.primary;
   if(onlyTab){
     $$('.subnav a').forEach(a=>a.hash===pathFor('guide',id,tab)?a.setAttribute('aria-current','true'):a.removeAttribute('aria-current'));
@@ -459,7 +458,7 @@ function movieBody(step,index){
       <div class="view-controls">
         ${btn('in','放大模型','Plus')+btn('out','缩小模型','Minus')+btn('origin','恢复视角','Scan')}
       </div>
-      <div class="model-note">教学示意 · 时长与比例经简化</div>
+      <div class="model-note">操作示意 · 时长与比例已简化</div>
     </div>
     <div class="cue-strip" aria-label="分段动作"></div>
     <div class="play-controls">
@@ -596,7 +595,7 @@ function showSlide(n,large=expanded,pictures=modal.open&&modal.classList.contain
   const withGuide=large&&flow.primary&&!pictures&&!movie;
   const start=overview||withGuide?0:1, count=flow.steps.length, end=overview?0:count+(withGuide?3:0);
   slide=Math.min(Math.max(n,start),end);
-  const heading=overview?routes[page][1]:flow.name+(movie?'<span> · 三维动画</span>':pictures?'<span> · 逐步看图</span>':large?'<span> · 演示模式</span>':'<span> · 治疗流程</span>');
+  const heading=overview?routes[page]:flow.name+(movie?'<span> · 三维动画</span>':pictures?'<span> · 逐步看图</span>':large?'<span> · 演示模式</span>':'<span> · 治疗流程</span>');
   let content;
   if(overview){
     content=page==='compare'?`<div class="presentation-overview"><h3>${comparisons[group].title}</h3>${compareTable()}<p>${comparisons[group].note}</p></div>`
@@ -604,7 +603,7 @@ function showSlide(n,large=expanded,pictures=modal.open&&modal.classList.contain
   }else if(!slide){
     content=`<div class="slide overview">
       <div class="slide-art">${diagram()}</div>
-      <section><span class="eyebrow"><i></i>${topic.category}</span><h3>${topic.name}</h3>
+      <section><span class="eyebrow">${topic.category}</span><h3>${topic.name}</h3>
         <p>${topic.intro}</p><div class="part-explainer" aria-live="polite">${icon('MousePointerClick')}<span>点选图上的标注，一起了解每个部分。</span></div>
       </section></div>`;
   }else if(slide<=count){
