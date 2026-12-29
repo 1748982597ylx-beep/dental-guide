@@ -239,6 +239,7 @@ function story(){
 function updateUi(){
  route();
  ctrl.classList.toggle('triple',triple);$('third').hidden=!triple;
+ $('both').setAttribute('aria-label',triple?'同一处缺牙的三种方案':'比较两种方案');
  $('triple').hidden=!gap||!pair;
  name('triple',triple?'两两比较':'三种同看');
  for(const side of ['left','right']){
@@ -280,7 +281,7 @@ function sync(){
  lastFrame=key;
  stageButtons.forEach((b,i)=>pressed(b,i===bucket));
  pressed($('colour'),shade);name('colour',shade?'看范围':'看牙色');
- $('before').disabled=value<1;
+ $('before').disabled=(goal??value)<1&&!peeking;
  let hint=closeup===1?'看看圈出的牙尖':closeup===0?'看看缺口的边缘':pinned?'拖动旋转，点复位回到正面':'拖动旋转，点标注看细节';
  if(chosen()){
    if(bucket===0)hint='棕色是原来的缺口';
@@ -443,8 +444,14 @@ function choose(n){
  if(!first)value=target;
  updateUi();move(target,shade);align();
 }
+// When a demonstration is interrupted, keep the requested stop. Free
+// slider positions have no goal and must remain exactly where they were.
+function finishStage(){
+ if(goal!==null){value=goal;held=false;schedule()}
+ stop();
+}
 function settle(){
- if(goal!==null)value=goal;
+ finishStage();
  const shade=natural;
  resetInteraction();natural=shade;
 }
@@ -547,8 +554,8 @@ $('level').onchange=()=>{if(staticView)move(stops[category()])};
 function peek(yes){
  if(peeking===yes)return;
  if(yes){
-   if(!chosen()||value<1||marking||drag)return;
-   stop();
+   if(!chosen()||(goal??value)<1||marking||drag)return;
+   finishStage();
  }
  peeking=yes;
  ctrl.classList.toggle('peek',yes);$('notice').hidden=!yes;pressed($('before'),yes);
@@ -713,7 +720,7 @@ function redraw(){
    c.strokeStyle='#de4439';c.lineWidth=s*4;c.stroke();
  }
 }
-$('pen').onclick=()=>{stop();drag=null;marking=!marking;viewControls();sync();placePin()};
+$('pen').onclick=()=>{finishStage();drag=null;marking=!marking;viewControls();sync();placePin()};
 $('undo').onclick=()=>{strokes.pop();redraw();viewControls();sync()};
 $('clean').onclick=()=>{strokes=[];redraw();viewControls();sync()};
 function pointer(e,el){
@@ -737,7 +744,7 @@ views.forEach((el,i)=>{
  el.onpointerdown=e=>{
    if(!e.isPrimary||e.button!==0||drag||peeking||(staticView&&!marking))return;
    if(!marking&&strokes.length)wipe();
-   stop();sync();
+   finishStage();sync();
    const p=pointer(e,el),option=pair?ids[i]:id;
    drag={i,start:p,pose:{...pose},level:value,kind:'pose',option,moved:false,ptr:e.pointerId};
    if(marking){
