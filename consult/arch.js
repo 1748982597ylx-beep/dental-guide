@@ -3,13 +3,13 @@
 // The anchors, the embedded sockets and the teeth use one curved centreline.
 function fullArchSite(K,S,world,fixture,metal,highlight){
   const {C,group,cos,sin,pi,tau,abs,min,max,sqrt,mix,clamp,ease,sgn,bell,scale,torus,rod,tube,curve,atan2}=K;
-  const {patch,rings,crown}=posteriorForms(K,S),face=incisalForm(K);
+  const {patch,rings}=dentalPatches(K);
   const {tissue,restoration,saddleResin,trabecular,cortical}=S;
   const jaw=group(world),core=group(world),moving=group(world),implants=group(world);
   const clip=group(implants),screws=group(implants),locks=group(moving),bar=group(moving);
-  const arc=(a,r=0,y=0)=>[(22.6+r)*sin(a),y,(29+r)*cos(a)-8.2];
-  const stations=[.124,.382,.647,.915,1.182,1.501,1.873];
-  const cervical=[2.832,3.056,3.435,3.674,3.957,5.373,5.12];
+  const {arc,relief}=lowerScan();
+  const stations=[.105,.323,.563,.835,1.126,1.474,1.869];
+  const halfSpan=[.105,.114,.129,.141,.15,.198,.197];
   const crest=a=>.23+.41*abs(a)+.083*sin(a*8)+.103*cos(11*a);
   const gum=C(0xff9d93),deep=C(0xc13a55),edge=C(0xffaba1);
   const blush=C(0xf28c91),light=C(0xffac9f);
@@ -35,7 +35,7 @@ function fullArchSite(K,S,world,fixture,metal,highlight){
   function ridge(a,t,cut){
     const h=(cut?pi:tau)*t+pi/2;
     const w=sgn(cos(h),.71),b=sgn(sin(h),.72),r=end(a,ridgeLimit,.221);
-    const width=thickness(a)+.17*cos(13*a)+.142*sin(5*a+.64);
+    const width=thickness(a)+.78*relief(.5+a/4.4,ease(b,1,-.15))*ease(w,-.5,.91);
     const rr=width*w*r*(1+.046*sin(6*h+14*a)+.019*cos(26*a))+.19*cos(17*a)*r;
     const y=-7.22+(7.22+crest(a)+.145*sin(a*18+h))*b*r+.17*abs(a)*(1-b)-.57*w*w;
     const c=deep.clone().lerp(gum,ease(y+.51*sin(12*a+2*h),-9.1,-1.13));
@@ -74,7 +74,7 @@ function fullArchSite(K,S,world,fixture,metal,highlight){
       const h=t*tau,w=sgn(cos(h),.692),b=sgn(sin(h),.764),cap=end(a,limit,.187);
       const front=1-ease(abs(a),.68,1.34);
       const papilla=(1.23+.263*front)*ease(d,.25,1)*weight;
-      const contour=.349*bell(d/.61)*weight;
+      const contour=(.349*bell(d/.61)+.156*relief(.5+a/4.4,t))*weight;
       const width=thickness(a)-(fixed?.76:-.48);
       const neck=weight*bell((abs(w)-.641)/.156);
       const top=4.11+.54*abs(a)+papilla+.282*neck+.11*cos(11*a)-.525*ease(abs(a),1.91,2.11);
@@ -88,23 +88,16 @@ function fullArchSite(K,S,world,fixture,metal,highlight){
     },2);
   }
   const base=saddle(false),fixed=saddle(true);
-  const row=group(moving,0,3.63,0);
+  const row=group(moving,0,3.16,0);
   for(const side of [-1,1])for(const [i,angle] of stations.entries()){
-    const a=side*angle,[x,,z]=arc(a,i<3?.18:0);
-    const item=group(row,x,.505*angle+.069*cos(9*a),z);
-    item.rotation.y=atan2(29*sin(a),22.6*cos(a))+.017*sin(11*a);
-    item.rotation.z=.026*cos(4*a);
-    item.rotation.x=-.055*cos(a);
-    const w=cervical[i];
-    if(i<3){
-      const tooth=rings(item,restoration,72,54,(a,t)=>face(a,t,i,side),2);
-      scale(tooth,w/4.37,[.916,.915,.96][i],[.896,.929,1.064][i]);
-    }else{
-      const spec={i:i<5?0:i===5?1:2,x:0,w,d:[4.126,4.32,5.142,5.018][i-3]};
-      const g=crown(spec,item,'denture',92,65);
-      scale(g,side,i===3?1.076:1,1);
-      g.position.y=-.797;
-    }
+    // Place a mirrored pair of each intact donor on the measured curve.
+    // The non-uniform arc follows the scan while the denture is lifted.
+    rings(row,restoration,74,63,(a,t)=>{
+      const [x,h,z,c]=lowerCrown(K,i,a,t,side);
+      const angleAt=side*angle+x*halfSpan[i]*(i<2?1.118:i<5?1.092:1.049);
+      const y=h+.43*angle+.07*cos(9*angleAt);
+      return [...arc(angleAt,z+.23*(i<3),y),c];
+    },1.7);
   }
   tube(bar,metal,Array.from({length:35},(_,i)=>arc((i-17)*.105,0,2.88)),1.132,90);
   for(const sign of [-1,1]){

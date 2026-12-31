@@ -44,7 +44,7 @@ i svg{height:100%;width:100%;fill:none;stroke:currentColor;stroke-width:1.8;stro
 h1,h2,h3,.brand,.selectrow{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","PingFang SC","Microsoft YaHei",sans-serif}
 h2,h3{font-size:inherit}
 .wrap{width:min(91%,1410px);margin-inline:auto}
-.bar,.brand,.tools,.toolbar,.sub,.selectrow,footer,.toSite,.eyebrow,#gesture,.ask,.progression,#questions,#both,.compare-head,#compareTools,#syncHint{display:flex;align-items:center}
+.bar,.brand,.tools,.toolbar,.sub,.selectrow,footer,footer a,.eyebrow,#gesture,.ask,.progression,#questions,#both,.compare-head,#compareTools,#syncHint{display:flex;align-items:center}
 .bar,.sub,.compare-head,#both{justify-content:space-between}
 header{border-bottom:1px solid var(--line);background:var(--page)}
 header .bar{gap:24px;min-height:clamp(68px,8.4svh,86px)}
@@ -210,12 +210,14 @@ h1 em{font-style:normal;color:var(--blue)}
 #questions button[aria-pressed=true] i{color:inherit}
 footer{font-size:13px;line-height:1.6;color:var(--muted);gap:24px;padding:clamp(14px,2svh,30px) 0 max(18px,env(safe-area-inset-bottom))}
 footer span{margin-right:auto}
-.toSite,footer button{gap:5px;font-size:14px;font-weight:510;white-space:nowrap;min-height:32px}
+footer a,footer button{gap:5px;font-size:14px;font-weight:510;white-space:nowrap;min-height:32px}
 dialog{width:min(92%,605px);max-height:88svh;border:0;border-radius:30px;background:var(--page);color:var(--ink);box-shadow:0 23px 90px #10131a38;padding:28px 32px;overscroll-behavior:contain}
 dialog::backdrop{background:#090f1b54;-webkit-backdrop-filter:blur(11px);backdrop-filter:blur(11px)}
 dialog h2{font-size:25px;letter-spacing:-.02em;font-weight:680}
 dialog .close{width:38px;height:38px;border-radius:50%;background:var(--wash)}
 dialog p,dialog h3{line-height:1.68;margin:14px 0;color:var(--body)}
+.scanNote a{display:inline;margin:0}
+.compactScan{color:var(--blue)}
 dialog a{display:block;color:var(--blue);line-height:1.65;margin:10px 0}
 #notes .context{margin:6px 0 18px;font-size:15px;color:var(--muted)}
 #prompts button{border-top:1px solid var(--line);white-space:normal;width:100%;padding:16px 3px;text-align:left;align-items:flex-start;gap:15px;justify-content:flex-start}
@@ -231,7 +233,7 @@ dialog a{display:block;color:var(--blue);line-height:1.65;margin:10px 0}
  .plans button:hover{border-color:var(--blue)}
  .pin:hover,.zooms button:not(:disabled):hover,.toolbar button:not(:disabled):not([aria-pressed=true]):not(#before):hover,.selectrow select:hover{background:var(--hover)}
  .primary:hover,#before:not(:disabled):hover{background:var(--action-over);color:white}
- .selectrow button:hover,.toSite:hover,footer button:hover,#return:hover,#cases a:hover,#quickThree:hover,#prompts button:hover b{color:var(--blue)}
+ .selectrow button:hover,footer a:hover,footer button:hover,#return:hover,#cases a:hover,#quickThree:hover,#prompts button:hover b{color:var(--blue)}
  #next:hover i,#bothNext:hover i{transform:translateX(3px)}
  dialog a:hover{text-decoration:underline;text-underline-offset:3px}
 }
@@ -434,7 +436,7 @@ dialog a{display:block;color:var(--blue);line-height:1.65;margin:10px 0}
  #questions button{font-size:14px;min-height:41px}
  #questions button i{display:block}
  footer{padding:15px 1px max(15px,env(safe-area-inset-bottom));font-size:12px}
- .toSite,footer button{font-size:13px}
+ footer a,footer button{font-size:13px}
  dialog{padding:18px;border-radius:23px}
  dialog h2{font-size:21px}
  #prompts span{font-size:16px}
@@ -464,6 +466,6 @@ dialog a{display:block;color:var(--blue);line-height:1.65;margin:10px 0}
  h1 em{color:var(--ink)}
 }
 @media print{
- header .tools,.toolbar,.zooms,footer button,.toSite,.pin i,#gesture,#scrubber,.progression,.ask,#cases,#compareTools,#bothNext{display:none}
+ header .tools,.toolbar,.zooms,footer button,footer a,.pin i,#gesture,#scrubber,.progression,.ask,#cases,#compareTools,#bothNext{display:none}
  .viewer{break-inside:avoid}.workspace{margin:12px auto}h1 em{color:var(--ink)}
 }

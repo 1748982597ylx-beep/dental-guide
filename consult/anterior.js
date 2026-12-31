@@ -1,46 +1,34 @@
 'use strict';
 function anteriorSite(K,S,world,highlight){
   const {T,add,scene,group,grid,mesh,scale,tube,curve,sin,cos,pi,tau,abs,min,max,ease,mix,clamp,bell,C}=K;
-  const {patch,rings,planar}=dentalPatches(K),face=incisalForm(K);
+  const {patch,rings,planar}=dentalPatches(K),face=scannedIncisor(K);
   const {enamel,tissue,restoration}=S;
   add(scene,new T.DirectionalLight(0xfff4e9,1.08),4,-17,44);
-  // Each neck sits in its own scalloped margin. The lateral incisor is
-  // narrower and follows the turn of the arch.
-  const teeth=[[-8.13,3.61,.37,-.717,-.244],[0,4.43,0,0,0],[8.566,4.43,.052,-.555,.141]];
-  for(const i of [0,2]){
-    const [x,w,h,z,turn]=teeth[i];
-    const side=i===0?-1:1;
-    const adj=rings(world,enamel,112,76,(a,t)=>{
-      const [X,Y,Z,c]=face(a,t,i===0?1:0,side);
-      return [X,-Y,Z,c];
+  // The three different crowns and the labial roll share a scan coordinate system.
+  for(const [kind,cx,cz] of [[1,-7.51,-2.12],[3,8.63,.39]]){
+    const adj=rings(world,enamel,112,78,(a,t)=>{
+      const [x,h,z,c]=face(a,t,kind);return [x,-h,z,c];
     },2);
-    adj.position.set(x,h,z);adj.rotation.y=turn;adj.rotation.z=side*.016;
-    scale(adj,w/4.38,i===0?.931:1.006,i===0?.91:1);
+    adj.position.set(cx,0,cz);
   }
-  const free=C(0xffaca3),pink=C(0xff968f),deep=C(0xc53b53);
-  const gum=patch(world,tissue,244,152,(u,t)=>{
-    const x=(2*u-1)*17.94,s=abs(2*t-1),b=Math.sign(2*t-1);
-    const [cx,w,h]=teeth[x<-4.45?0:x>4.34?2:1];
-    const dx=(x-cx)/w,arc=-.0094*x*x;
-    const crest=.75*bell((x+4.46)/1.15)+.78*bell((x-4.39)/1.24);
-    const papilla=crest+1.707*bell((x+4.42)/2.15)+1.715*bell((x-4.29)/2.2)
-      +2.04*bell((x+11.81)/1.73)+1.93*bell((x-13.14)/1.78);
-    const breadth=4.312+.79*bell(dx/.661)+.18*sin(.99*x)+.057*cos(2.48*x)+.262*ease(s,.66,.974);
-    const offset=b*breadth*curve([0,.16,.33,.47,.595,.68,.741,.812,.89,.961,1,1.032,1.068,1.047,.983],s);
-    const r=Math.hypot(dx,offset/(cx<0?3.16:3.46));
-    const lip=bell((r-1.012)/.094);
-    const scallop=.072*sin(1.2*x+.6*offset)+.081*cos(1.52*offset-x*.343);
-    const y=h-.176-papilla+scallop-.326*lip+.103*bell((r-1.16)/.066)
-      +curve([0,0,0,0,0,0,0,.066,.248,.69,1.82,3.55,6.73,10.08,14.4],s);
-    const z=arc+offset+.18*sin(y*1.09+x*.313)*ease(s,.62,.91);
-    const col=deep.clone().lerp(pink,1-ease(y+.4*sin(x*.8+z*.51),1.84,7.56)).lerp(free,.81*lip);
-    col.multiplyScalar((1-.137*bell((r-.89)/.084))*(.974+.029*cos(2*x+.83*y)+.022*cos(4*x+z)-.082*bell((s-.8)/.042)));
-    return [x,y,z,col];
-  });
-  planar(gum,(x,y,z)=>[(x+18.07)/16.43,(z+Math.sign(z)*max(0,y)*.75)/16.43]);
+  const ridge=anteriorRidge(K);
+  const upper=(u,t)=>{
+    const [x,h,z,c]=ridge(u,t);return [x,-h,z,c];
+  };
+  const gum=patch(world,tissue,236,160,upper);
+  const uv=(x,y,z)=>[x/13.7,(z+.8*y)/12.4];
+  planar(gum,uv);
+  for(const u of [0,1]){
+    const end=patch(world,tissue,32,160,(s,t)=>{
+      const [x,y,z,c]=upper(u,t);
+      const turn=sin(s*pi/2),r=cos(s*pi/2);
+      return [x+(u-.5)*1.91*turn,mix(2.4,y,r),mix(-1.25,z,r),c];
+    });
+    planar(end,(x,y,z)=>[z/12,y/12]);
+  }
 
   // One fracture line drives both the remaining tooth and its repair.
-  const line=x=>10.173-max(0,(x-.852)*.958+.066*cos(6*x)+.034*sin(11*x));
+  const line=x=>10.55-max(0,(x-.56)*1.09+.063*cos(6*x)+.036*sin(11*x));
   function incisor(a,t,mode){
     let [x,h,z,c]=face(a,t);
     const loss=max(0,h-line(x));

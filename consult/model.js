@@ -15,7 +15,7 @@ function consultationModel(T) {
   const inner=mat(0x218c90,.36,.01,{envMapIntensity:.59});
   const margin=shader=>{
     shader.vertexShader='attribute float cutDepth;varying float margin;\n'+shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n margin = cutDepth;');
-    shader.fragmentShader='varying float margin;\n'+shader.fragmentShader.replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\nif(margin < 0.008) discard;');
+    shader.fragmentShader='varying float margin;\n'+shader.fragmentShader.replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\nif(margin < 0.0) discard;');
   };
   const coat=cyan.onBeforeCompile;
   cyan.onBeforeCompile=shader=>{coat(shader);margin(shader)};
@@ -31,7 +31,7 @@ function consultationModel(T) {
     for(let k=0;k<p.count;k++){
       const x=top.getX(k),z=top.getZ(k),y=top.getY(k);
       const white=C().fromBufferAttribute(sourceColour,k);
-      let shade=white,d=0;
+      let shade=white,d=0,border=0;
       if(id!==4){
         // Inner contours share a longitudinal groove and retain cusps on
         // either side. The overlay extends over the weakened buccal cusps.
@@ -47,11 +47,17 @@ function consultationModel(T) {
         const floor=damage?4.82+.075*cos(5*x)*sin(5.8*z)+.062*cos(7.6*z+x):id===1?4.59+.084*cos(2*x+z):4.45+.045*z*z;
         const inside=mix(y,min(y,floor),mask);
         let Y=inside;
+        // Interpolate the signed boundary across the scan triangles. A
+        // clamped depth by itself gives the seated inlay a serrated outline.
+        border=min(.978-edge,y-4.84,y-floor-.016);
         if(id===3){
           const width=ease(-x,.53,2.17)*(1-ease(abs(z-.86),2.54,3.73));
           const cover=width*ease(y,3.88,6.24);
           const h=4.93+.186*(y-4.65)+.08*cos(z*1.8);
-          Y=min(inside,mix(y,min(y,h),cover));
+          const cap=mix(y,min(y,h),cover);
+          const blend=.57*width*mask;
+          Y=min(inside,cap)-(blend>0?max(0,blend-abs(inside-cap))**2/(4*blend):0);
+          border=max(border,min(-x-.598,3.63-abs(z-.86),y-4.56));
           // A small inward slope under the cap, on the cheek side only.
           p.setX(k,x+.52*width*ease(y,4.36,5.78)*ease(-x,2.91,5));
         }
@@ -67,7 +73,7 @@ function consultationModel(T) {
         shade=white.clone().lerp(C().fromBufferAttribute(c,k).lerp(C(0xf6b860),.35),ease(d,.001,.92));
       }
       c.setXYZ(k,shade.r,shade.g,shade.b);
-      deviation[k]=d;
+      deviation[k]=id===4?Math.sqrt(d)-.072:min(border,Math.sqrt(d)-.032);
       if(d>.0001)active[k]=1;
       else p.setXYZ(k,x,y,z);
     }
@@ -163,7 +169,7 @@ function consultationModel(T) {
     const interior=thumbnail?3.42+(id===4?5.2:3.12)*lift:
        solo?(-2.11+6.37*scaleLift):(4.5+5.48*scaleLift);
     const ratio=w/h;
-    const field=thumbnail?(id===1?13.9:id===4?17.2:15.48):
+    const field=thumbnail?(id===1?15.5:id===4?24.8:20.8):
         solo?max(26.73+12.01*scaleLift,16.52/ratio):max(15.72+10.6*scaleLift,17.85/ratio);
     const dist=field/.539/zoom;
     const look={eye:v(0,interior+dist*sin(theta),dist*cos(theta)),at:v(0,interior,0),angle:30.17,aperture:solo?0:.238,ev:1.21};

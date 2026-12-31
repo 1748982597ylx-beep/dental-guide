@@ -102,7 +102,7 @@ const ctrl=$('workspace'),views=[$('mainView'),$('otherView'),$('thirdView')],pe
 const stops=[0,31,63,100],keys=detail?.keys||['原来的牙','修整后','修补过程','修好后'];
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),prefers=matchMedia('(prefers-reduced-motion: reduce)');
 const byIndex=n=>String(n).padStart(5,'0');
-const src=n=>detail?(n>=100?window.cardsByCase:window.framesByCase)?.[family]?.[n]:window.chairViews?.[n]||'views/'+byIndex(n)+'.webp?v=14';
+const src=n=>detail?(n>=100?window.cardsByCase:window.framesByCase)?.[family]?.[n]:window.chairViews?.[n]||'views/'+byIndex(n)+'.webp?v=15';
 const fallbackCache=new Map();
 // The appearance is local to this teaching screen. No patient data is stored.
 const appearance=$('appearance');
@@ -158,6 +158,20 @@ if(detail){
  $('plans').setAttribute('aria-label','选择修复方案');
  stageButtons.forEach((b,i)=>text(b,keys[i]));
 }
+// Keep credit available offline, without sending any patient information.
+if(document.body.dataset.start)document.querySelector('.compactScan')?.remove();
+const scanNote=document.createElement('section');
+scanNote.className='scanNote';
+const sourceText={
+ gap:'取自 20 号上颌后牙。为便于观察，牙尖朝上摆放，模拟移去中间的牙。',
+ tooth:'取自 20 号上颌后牙。缺损和修整范围是模拟的。',
+ front:'取自 44 号上前牙。原来牙齿的切缘和牙龈起伏保留下来，缺角是模拟的。',
+ arch:'取自 19 号下颌牙弓。将完整牙冠左右配对排列。无牙牙床、底托和连接位置是模拟的。'
+};
+scanNote.innerHTML='<h3>模型来自哪里？</h3><p>'+sourceText[family]+
+ ' 扫描记录的是表面形状。模型经过裁切、拟合和补形，颜色、反光、修复体和内部结构为示意。</p>'+
+ '<p>口扫改编自 Mohammad, Lari（标注者） · <a href="https://zenodo.org/records/18488594" target="_blank" rel="noreferrer">ProsthoObjects3D</a> · © 2026 The Authors · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a></p>';
+$('help').querySelector('h3').before(scanNote);
 function route(){
  const segments=triple?'gap/all':pair?family+'/'+ids.map(i=>choices[i].key).join('/'):id?choices[id].key:family;
  const url='#'+segments;
@@ -286,7 +300,9 @@ function viewControls(){
  $('colour').hidden=$('before').hidden=marking||!chosen();
  $('overview').hidden=marking||staticView||pair||closeup<0;
  document.querySelector('.zooms').hidden=staticView||marking;
- pressed($('one'),solo);name('one',detail?(front?(solo?'看正面':'看背面'):solo?'看牙龈':'看内部'):solo?'看邻牙':'看牙根');
+ const showBack=gap&&!activePlans().includes(1);
+ const reverse=Math.cos(pose.yaw)<0;
+ pressed($('one'),showBack?reverse:solo);name('one',showBack?(reverse?'看正面':'看背面'):detail?(front?(solo?'看正面':'看背面'):solo?'看牙龈':'看内部'):solo?'看邻牙':'看牙根');
  const fromTop=Math.abs(pose.pitch)>1.2;
  pressed($('top'),fromTop);name('top',fromTop?'从侧看':front?'看切端':'从上看');
  $('up').disabled=pose.zoom>=1.73;$('less').disabled=pose.zoom<=.8;
@@ -368,7 +384,7 @@ function useFallback(){
  if(staticView)return;
  if(detail&&!window.framesByCase){
    const script=document.createElement('script');
-   script.src='frames.js?v=14';script.onload=schedule;
+   script.src='frames.js?v=15';script.onload=schedule;
    script.onerror=()=>text($('still'),'图片加载失败，请刷新');document.head.append(script);
  }
  staticView=true;solo=false;held=false;marking=false;closeup=-1;
@@ -422,10 +438,11 @@ function placePin(){
     pin.style.setProperty('--tag',tone);g.style.color=tone;
     const x=pt[0]*w,y=pt[1]*h,bw=pin.offsetWidth,bh=pin.offsetHeight;
     const high=s===2&&!isResin(id);
-    const left=i?w-bw-margin:margin;
+    const right=front&&points[0][0]>points[1][0]?!i:i;
+    const left=right?w-bw-margin:margin;
     const top=detail?(i&&high?h*.59:h*(i?.109:.065)):high?(i?h*.54:h*.13):(i?h*.118:h*.073);
     pin.style.left=left+'px';pin.style.top=top+'px';
-    const tx=left+(i?6:bw-6),ty=top+bh*.5;
+    const tx=left+(right?6:bw-6),ty=top+bh*.5;
     const dx=tx+(x-tx)*.33;
     const d=closeup>=0?'':'M'+tx+' '+ty+' H'+dx+' L'+x+' '+y;
     g.querySelectorAll('path').forEach(p=>p.setAttribute('d',d));
@@ -667,7 +684,12 @@ $('up').onclick=()=>adjust({zoom:pose.zoom+.19});
 $('less').onclick=()=>adjust({zoom:pose.zoom-.19});
 $('top').onclick=()=>{closeup=-1;adjust({yaw:0,pitch:front?(pose.pitch<-1.2?.06:-1.397):pose.pitch>1.2?.414:1.404,zoom:1})};
 $('one').onclick=()=>{
- closeup=-1;solo=!solo;
+ closeup=-1;
+ if(gap&&!activePlans().includes(1)){
+   solo=false;adjust({...defaultPose(),yaw:Math.cos(pose.yaw)<0?startViews.gap.yaw:Math.PI-.16});
+   return;
+ }
+ solo=!solo;
  if(detail){
    const view=defaultPose();
    if(front&&solo)view.yaw=Math.PI-.16;
