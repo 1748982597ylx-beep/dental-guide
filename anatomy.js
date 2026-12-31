@@ -1,6 +1,6 @@
 'use strict';
 // Chairside atlas. Model coordinates: +Y points up, +Z toward the viewer.
-// Everything is constructed locally. A unit is approximately half a molar width.
+// The scan grids and fitted restorations are rendered locally. A unit is approximately half a molar width.
 function dentalStudio(T){
   const pi=Math.PI, tau=2*pi, {cos,sin,abs,pow,sqrt,exp,max,min}=Math;
   const v=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
@@ -24,7 +24,7 @@ function dentalStudio(T){
     ceramic=porcelainLayer(0xfff4df,.238),ivory=mat(warm,.47),resin=porcelainLayer(0xbcece4,.273),darkMetal=mat(0x4a6474,.31,.64);
   const textureSet=new Set([glaze.map,gingival.map,layers.trabecular.map]);
   const math={C:hex,pi,cos,sin,abs,min,max,pow,mix:blend,clamp:sat,ease:ramp,sgn:signed,bell:gauss};
-  const {fissures,tableHeight}=occlusalForm(math),face=incisalForm(math);
+  const face=scannedIncisor(math),table=scanGrid("occlusal");
   const glass=(color,opacity=.38)=>mat(color,.29,.04,{transparent:true,opacity,depthWrite:false});
   const palette=new Map();
   function material(c){
@@ -97,29 +97,14 @@ function dentalStudio(T){
   });
   const S=2.08;
   const radial=(a,k=.73)=>[signed(cos(a),k),signed(sin(a),k)];
-  const top=(x,z,i=1)=>{
-    const groove=fissures(i,x,z);
-    return [1.421+.178*(tableHeight(i,x,z,groove)-6.02),groove];
+  // Surface positions from the same measured tooth as the chairside repair.
+  const top=(x,z)=>{
+    const y=table(.5+x*.5,.5+z*.5);
+    return [y,ramp(1.58-y,.01,.212)];
   };
-  // Profiles run from the cervical margin over the line angles to the occlusal table.
   function polar(a,j,i){
-    const [x,z]=radial(a,i===0?.931:.735), f=.995+.014*cos(a*3+.6)+.009*sin(a*5+i);
-    let r,h,groove=0;
-    if(j<16){
-      const u=j/16;
-      r=.716+.322*sin(u*2.03)+.042*gauss((u-.45)/.24);
-      h=-.19+1.34*u+.08*cos(2*a)*(1-u);
-    }else if(j<27){
-      const phi=(j-16)/11*pi/2;
-      r=.70+.305*cos(phi);h=blend(1.15,top(x*.70,z*.70,i)[0],sin(phi));
-    }else{
-      r=.7*(1-(j-27)/32);
-      [h,groove]=top(x*r,z*r,i);
-    }
-    const line=.038*gauss((x+.201+.017*sin(j*.42))/.094)+.048*gauss((x-.379-.022*cos(j*.31))/.088);
-    const lobe=(z>0&&i===1?line:.046*gauss((x+.021)/.108))*ramp(j,3,15)*(1-ramp(j,20,28));
-    const fold=(.005*cos(12*a+j*.092)+.003*cos(17*a-j*.21))*ramp(j,0,9)*(1-ramp(j,19,28));
-    return [x*r*f*(1+fold),h,z*r*.94*f*(1-lobe+fold),groove+.75*lobe];
+    const [x,y,z]=scanGrid('post'+i,true)(a/tau,j/59);
+    return [x,y,z,ramp(j,19,34)*ramp(1.59-y,.055,.24)];
   }
   const neck=hex(0xe1b27f),body=hex(0xffefd4),edge=hex(0xdceafa),shade=hex(0xac7344);
   function molar(p,x=0,kind='tooth',color=null,detail=true,form=1){
@@ -143,7 +128,7 @@ function dentalStudio(T){
       }
       if(['cavity','decay','onlay'].includes(kind)){
         const well=kind==='onlay'?min(depth,sqrt(((X+.65)/.82)**2+((Z-.35)/.69)**2)):depth;
-        const indent=1-ramp(well,.63,.99);
+        const indent=(1-ramp(well,.63,.99))*ramp(Y,.88,1.29);
         Y=blend(Y,kind==='decay'?1.13:.94,indent);
         tint.lerp(hex(kind==='decay'?0x8b5032:0xeac78d),indent);
         if(kind==='decay')tint.multiplyScalar(1-.29*gauss(depth/.58));
@@ -251,7 +236,7 @@ function dentalStudio(T){
     cut.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
     shell.geometry=cut;geo.dispose();
   }
-  // A sculpted incisor, with a broad incisal edge, convex labial surface and mamelons.
+  // Convert the incisor from the upper scan to the animation's local scale.
   function anteriorPoint(a,u,form=0,side=1){
     const [x,y,z,c]=face(a,u,form,side);
     return [x*.219,y*.199,z*.201,c];
@@ -277,41 +262,39 @@ function dentalStudio(T){
   }
   // Gingival papillae are raised between teeth; cervical shadows follow each tooth.
   function jaw(p,occupied=[-S,0,S],cut=false,anterior=false){
-    const g=group(p),W=3.21,bottom=cut?-.4:-1.41;
-    const gumColor=hex(0xc23952),gumTop=hex(0xff9e96),lip=hex(0xffaea1);
-    function profile(a,x){
-      const z=signed(cos(a),.61),h=signed(sin(a),.601),t=(h+1)*.5;
-      let pap=0,bulge=0,r=10;
-      for(const dx of occupied){
-        const d=abs(x-dx);
-        pap=max(pap,anterior?.483*gauss((d-1.016)/.431):.361*gauss((d-1.016)/.369));
-        bulge=max(bulge,.144*gauss(d/.664));
-        r=min(r,pow(pow(d,2.41)+pow(abs(z)*1.254,2.41),1/2.41));
+    const g=group(p);
+    const scan=anterior?anteriorRidge(math):scanGrid(occupied.length===3?'ridgeTooth':'ridgeGap');
+    const pink=hex(0xf18a87),red=hex(0xb94055),lip=hex(0xffb09d);
+    function profile(t,u){
+      if(anterior){
+        const [x,y,z,c]=scan(u,t);
+        return [x*.23+.04,y*.21,z*.201,c];
       }
-      const collar=gauss((r-.889)/.098)*ramp(t,.71,.94);
-      const y=blend(bottom,.082+pap+.087*collar,t)-.152*z*z+.012*sin(x*6.6+z*3.2);
-      const w=z*(1.067+bulge+.039*sin(2.9*x)+.042*cos(5*y)+.022*sin(7.2*x-y*2))*(1-.31*ramp(abs(x),2.899,3.24));
-      const color=gumColor.clone().lerp(gumTop,ramp(y,-1.423,.031)).lerp(lip,.79*collar);
-      color.multiplyScalar(.98+.012*sin(29*x+9*z)*cos(47*z)+.039*cos(8*x+4*y)-.19*gauss((r-.82)/.06)*t);
-      return [x,y,cut?min(.045,w):w,color];
+      const [x,h,z]=scan(u,t);
+      const foot=ramp(-h,1.02,1.54);
+      const y=cut?max(-.38,h):blend(h,-1.54,foot);
+      const color=red.clone().lerp(pink,ramp(y+.061*cos(x*4.7),-1.37,-.09))
+        .lerp(lip,.34*gauss((y+.084)/.179));
+      color.multiplyScalar(.993+.026*sin(11*x+4.5*z)+.018*cos(16*x+8*z)-.102*gauss((y-.21)/.172));
+      return [x,y,cut?min(.045,z):z*(1-.04*foot),color];
     }
-    const band=surface(g,gingiva,68,144,(a,u)=>profile(a,(u-.5)*W*2));
+    const band=surface(g,gingiva,84,138,profile,false);
     const {position,uv}=band.geometry.attributes;
     for(let i=0;i<position.count;i++){
-      const z=position.getZ(i),y=position.getY(i);
-      uv.setXY(i,position.getX(i)/3.38,(z-Math.sign(z)*min(0,y)*.86)/3.38);
+      uv.setXY(i,position.getX(i)/2.87,(position.getZ(i)-.82*position.getY(i))/2.53);
     }
-    for(const k of [-1,1]){
-      surface(g,gingiva,68,5,(a,u)=>{
-        const [x,y,z,c]=profile(a,k*W);
-        return [x+k*.032*sin(u*pi),blend(y,bottom/2,u),blend(z,cut?-.39:0,u),c];
-      });
-    }
+    for(const k of [0,1])surface(g,gingiva,84,18,(t,u)=>{
+      const [x,y,z,c]=profile(t,k);
+      const r=cos(u*pi/2);
+      return [x+(k-.5)*.32*sin(u*pi/2),blend(cut?-.17:-.83,y,r),blend(cut?-.46:0,z,r),c];
+    },false);
+    // Close the display base between the buccal and lingual scan boundaries.
+    surface(g,gingiva,138,6,(u,t)=>{
+      const [x,y,z,c]=profile(0,u),[X,Y,Z,C]=profile(1,u);
+      return [blend(x,X,t),blend(y,Y,t),blend(z,Z,t),c.lerp(C,t)];
+    },false);
     return g;
   }
-
-
-  // Reusable instruments. The origin of each tool is the working end.
   function grip(g,y=1.38,r=.105){
     rod(g,metal,0,y+.77,0,r*.9,r,1.54);
     for(let j=0;j<17;j++)ring(g,j%5===0?satin:metal,0,y+.034*j,0,r+.001,.009);
@@ -524,12 +507,10 @@ function restorativeParts(k){
   }
   function front(p,kind,back=false){
     const g=group(p,0,1.96);g.scale.y=-1;
-    const arch=group(g);size(arch,.938,.9,.89);
+    const arch=group(g);size(arch,.996,.95,.994);
     jaw(arch,kind==='gap'?[-S,S]:[-S,0,S],false,true);
-    for(const x of [-1.885,1.885]){
-      const adj=incisor(g,x);adj.rotation.y=x*.087;
-      if(x>0){size(adj,.881,.925,.917);adj.position.x=1.775;adj.rotation.z=-.032}
-      else size(adj,.986,1.005,1);
+    for(const [x,k,z] of [[-1.645,1,-.426],[1.891,3,.078]]){
+      const adj=incisor(g,x,'front',null,k);adj.position.z=z;
     }
     if(kind!=='gap')g.tooth=incisor(g,0,kind);
     if(back)g.rotation.y=pi;
@@ -649,7 +630,7 @@ function restorativeParts(k){
     }
     return g;
   }
-  const teeth=[];
+  const teeth=[],mandible=lowerScan();
   for(const side of [-1,1]){
     [[.381,2.212,.081],[1.103,2.049,.361],[1.722,1.676,.717],[2.145,1.061,1.184],[2.393,.266,1.366],[2.494,-.655,1.491],[2.512,-1.701,1.567]]
     .forEach(([x,z,a],i)=>teeth.push({x:x*side,z,a:side*a,i,side}));
@@ -665,7 +646,7 @@ function restorativeParts(k){
     const line=Array.from({length:m+1},(_,i)=>[path.getPoint(i/m),path.getTangent(i/m)]);
     const band=surface(g,c,n,m,(a,t,j)=>{
       const [at,dir]=line[j];
-      const pad=shaped?.028*cos(t*tau*13+.46)+.013*sin(27*tau*t):0;
+      const pad=shaped?.028*cos(t*tau*13+.46)+.047*mandible.relief(t,.5-.5*sin(a)):0;
       const d=(width+pad)*signed(cos(a),flat);
       const b=signed(sin(a),flat);
       const yy=at.y+depth*b+(base?.103:gingival?.056:0)*ramp(b,.22,1)*(.5-.5*cos(t*tau*13));
@@ -685,11 +666,11 @@ function restorativeParts(k){
     const g=group(p);
     teeth.forEach(({x,z,a,i,side},j)=>{
       if(indices&&!indices.includes(j))return;
-      const tooth=i<=2?incisor(g,x,'front',c,i):molar(g,x,'tooth',c,false,i<5?0:i===5?1:2);
-      tooth.position.z=z;
-      tooth.rotation.y=a;
-      size(tooth,i===0?.38:i===1?.359:i===2?.399:i<5?.421:.501,i<3?i===2?.516:.473:.521,i<=2?.485:.492);
-      tooth.position.y=i<=2?-.078:0;
+      const tooth=surface(g,c||enamel,52,42,(theta,t)=>{
+        const [px,h,d,tint]=lowerCrown({C:hex,pi,sin,cos,ease:ramp,bell:gauss},i,theta,t,side);
+        return [px*[.393,.374,.402,.428,.429,.497,.507][i],h*.117-.117,d*.111,tint];
+      });
+      tooth.position.set(x,0,z);tooth.rotation.y=a;
     });return g;
   }
   function arch(p,type='gum'){

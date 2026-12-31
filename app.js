@@ -728,7 +728,7 @@ function references(){
   const pages={implant:'34–40',bridge:'27–30',adhesive:'30–33',partial:'23–27',full:'54–62',overdenture:'37–38、54–62',archFixed:'37–38、54–62',crown:'9–10、13–17',inlay:'9、11–12、15–17',veneer:'9–11、15–17',filling:'7–8、15–17',composite:'7–10、15–17'};
   showModal('ref-dialog',`
     <div class="dialog-head"><h2 id="modal-title">资料来源</h2>${closeBtn()}</div>
-    <section><p>本页参考公开诊疗指南、专业规范和患者教育资料整理。流程中的问题和提示为便于沟通而编写。三维动画用简化模型说明动作，时间经过压缩。模拟位置、顺序和器械用法仅供沟通，不作实际操作依据。静态操作图为矢量示意，结构概览和问诊场景使用人工智能生成的插图。结构、比例、颜色及牙齿或种植体数量仅供示意。</p>
+    <section><p>本页参考公开诊疗指南、专业规范和患者教育资料整理。流程中的问题和提示为便于沟通而编写。三维模型中的牙冠和部分牙龈取自公开口扫。缺损、颜色、牙床补形、骨内结构与修复过程为模拟。原始数据由 Mohammad, Lari 标注，来自 <a href="https://zenodo.org/records/18488594" target="_blank" rel="noreferrer">ProsthoObjects3D</a> 的 19、20 和 44 号样本。© 2026 The Authors，按 <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a> 使用。动画时间经过压缩。位置、顺序和器械用法仅供沟通，不作实际操作依据。静态操作图为矢量示意，结构概览和问诊场景使用人工智能生成的插图。结构、比例、颜色及牙齿或种植体数量仅供示意。</p>
     ${keys.map((k,i)=>`<a href="${sources[k][1]}" target="_blank" rel="noopener noreferrer"><span>[${i+1}]　${sources[k][0]}${k==='national'&&page==='guide'?' · 可参阅第 '+pages[flow.key]+' 页':''}</span>${icon('ArrowUpRight')}</a>`).join('')}
     <p>图文未经独立临床审校，不能替代面诊、知情同意或医嘱。治疗流程是常见示例，步骤数不代表就诊次数。</p></section>`);
 }

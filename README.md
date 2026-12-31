@@ -6,6 +6,12 @@
 
 [全瓷冠如何备牙](https://1748982597ylx-beep.github.io/dental-guide/#guide/crown/motion/10)　·　[种植体怎样旋入](https://1748982597ylx-beep.github.io/dental-guide/#guide/implant/motion/11)　·　[义齿边缘如何取形](https://1748982597ylx-beep.github.io/dental-guide/#guide/full/motion/5)　·　[瓷贴面怎样试色](https://1748982597ylx-beep.github.io/dental-guide/#guide/veneer/motion/17)　·　[前牙树脂怎样补角](https://1748982597ylx-beep.github.io/dental-guide/#guide/composite/motion/10)
 
+## 三维模型的口扫来源
+
+[打开三栏简版](https://1748982597ylx-beep.github.io/dental-guide/consult/scan.html) 可同时转动三种修复方案，切换到口扫灰模查看原有的后牙形态。初诊互动演示的 14 个方案与主站分步动画采用同一批公开口扫数据，按前牙、后牙和下颌牙弓分别取样。初诊演示的 74 张备用图和方案缩略图也从这批三维模型导出。
+
+口扫表面改编自 Mohammad, Lari 标注的 [ProsthoObjects3D](https://zenodo.org/records/18488594)，© 2026 The Authors，采用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 许可。缺损、修复体、牙床补形、骨内结构、颜色和反光均为演示设计。详见[各样本的用途和加工说明](consult/SCANS.md)。
+
 ## 在诊间使用
 
 初诊时，先选患者关心的情况，再用同一模型切换方案。也可以从主站每个治疗流程和方案对比页进入演示。
@@ -47,7 +53,7 @@
 
 三维动画使用浏览器实时绘制的教学模型。器械、牙体和修复体按动作分别运动。问诊、方案讨论、愈合和护理环节展示相应的关注部位与变化。为看清操作，画面省略手和周围部分组织，部分材料用对比色显示。时间经过压缩，模型的形状、比例、牙位、植入数量和操作路径均有简化。动画不代表个体治疗结果，不能用于手术规划或操作训练。
 
-264 张静态操作图使用矢量图形独立组合绘制。问诊场景与结构概览使用 AI 生成插图。图文与动画未经独立临床审校，不能替代诊疗、医嘱或知情同意。
+265 张静态操作图使用矢量图形独立组合绘制。问诊场景与结构概览使用 AI 生成插图。图文与动画未经独立临床审校，不能替代诊疗、医嘱或知情同意。
 
 资料包括国家卫生健康委[《牙体缺损、牙列缺损与缺失修复诊疗指南（2022 年版）》](https://www.nhc.gov.cn/wjw/c100378/202210/db6de17358944c8b9b270d1412d9bf62/files/1732871384573_61025.pdf)、中华口腔医学会[《瓷贴面粘接技术操作规范》](https://www.cndent.com/wp-content/uploads/2020/01/%E7%93%B7%E8%B4%B4%E9%9D%A2%E7%B2%98%E6%8E%A5%E6%8A%80%E6%9C%AF%E6%93%8D%E4%BD%9C%E8%A7%84%E8%8C%83.pdf)和[《种植义齿维护指南》](https://www.cndent.com/wp-content/uploads/2023/05/TCHSA-009-2023-%E7%A7%8D%E6%A4%8D%E4%B9%89%E9%BD%BF%E7%BB%B4%E6%8A%A4%E6%8C%87%E5%8D%97.pdf)等。各环节下方的数字链接可打开参考资料，页末「资料来源」可查看对应编号和题名。患者提问和沟通提示为本项目编写的示例。
 

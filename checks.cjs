@@ -99,7 +99,7 @@ new vm.Script(read('app.js'));
 // random object IDs. Compare visible geometry and poses, including a seek back.
 const T = require('./three.min.js');
 const {studio,make} = vm.runInThisContext(
-  read('consult/surfaces.js')+'\n'+read('anatomy.js')+'\n'+read('motion.js')+'\n;({studio:dentalStudio,make:procedureMotion})'
+  read('consult/surfaces.js')+'\n'+read('consult/measurements.js')+'\n'+read('consult/profiles.js')+'\n'+read('anatomy.js')+'\n'+read('motion.js')+'\n;({studio:dentalStudio,make:procedureMotion})'
 );
 const {createHash}=require('node:crypto');
 const hash=data=>createHash('sha256').update(data).digest('hex');
@@ -166,7 +166,7 @@ console.log(Object.keys(topics).length+' topics, '+art.size+' topic images, '+Ob
   const THREE={...T,WebGLRenderer:InspectRenderer};
   const {consultationModel,restorationModel,startViews}=vm.runInNewContext(
     sources.join('\n')+'\n;({consultationModel,restorationModel,startViews})',
-    {document:{createElement:()=>({addEventListener(){}})}}
+    {atob,document:{createElement:()=>({addEventListener(){}})}}
   );
   const seen=new WeakMap();
   let count=0;
@@ -200,4 +200,40 @@ console.log(Object.keys(topics).length+' topics, '+art.size+' topic images, '+Ob
     }
   }
   console.log(count+' chairside model states checked.');
+}
+
+// Check every chairside fallback and the additional compact comparison.
+{
+  const {cardsByCase,framesByCase}=vm.runInNewContext(
+    read('consult/cards.js')+'\n'+read('consult/frames.js')+'\nwindow',{window:{}});
+  let count=0;
+  for(const [family,n] of Object.entries({tooth:4,gap:4,front:3,arch:3})){
+    const check=key=>{
+      let bytes;
+      if(family==='tooth'){
+        bytes=fs.readFileSync('consult/views/'+String(key).padStart(5,'0')+'.webp');
+      }else{
+        const url=(key>100?cardsByCase:framesByCase)[family][key];
+        assert(url.startsWith('data:image/webp;base64,'));
+        bytes=Buffer.from(url.split(',')[1],'base64');
+      }
+      assert.equal(bytes.toString('ascii',8,12),'WEBP');
+      assert.equal(bytes.readUInt32LE(4)+8,bytes.length);
+      count++;
+    };
+    check(0);
+    for(let i=1;i<=n;i++){
+      check(100+i);
+      for(let j=1;j<=4;j++)check(i*10+j);
+    }
+  }
+  assert.equal(count,74);
+  const src=read('consult/scan.html');
+  for(const [,file] of src.matchAll(/<script src="([^"?]+)(?:\?[^"]*)?"/g)){
+    new vm.Script(read('consult/'+file),{filename:file});
+  }
+  const mesh=vm.runInNewContext(read('consult/scan-posterior.js')+'\n'+read('consult/scan-source.js')+'\nSCAN_MESH');
+  assert.equal(Buffer.from(mesh.original.p,'base64').length,51529*6);
+  assert.equal(Buffer.from(mesh.original.f,'base64').length,102077*6);
+  console.log('74 chairside images and original scan crop checked.');
 }
